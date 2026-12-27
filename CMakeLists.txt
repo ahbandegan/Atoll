@@ -212,3 +212,19 @@ if(UNIX AND NOT APPLE)
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/atoll
     )
 endif()
+
+option(ATOLL_BUILD_TESTS "Build Atoll unit tests" ON)
+if(ATOLL_BUILD_TESTS)
+    find_package(Qt6 QUIET COMPONENTS Test)
+    if(Qt6Test_FOUND)
+        enable_testing()
+        qt_add_executable(test_autostart
+            tests/test_autostart.cpp
+            src/core/SettingsManager.h
+            src/core/SettingsManager.cpp
+        )
+        target_include_directories(test_autostart PRIVATE "${ATOLL_SRC_DIR}")
+        target_link_libraries(test_autostart PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME autostart COMMAND test_autostart)
+    endif()
+endif()
