@@ -34,13 +34,20 @@ Built for ultra-low idle CPU (~0% idle) and RAM usage with hardware-accelerated 
 
 ## Installation
 
-### Arch Linux (Pre-built Package)
-Download the latest `atoll-*.pkg.tar.zst` from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page and install with `pacman`:
+### Arch Linux (AUR or Pre-built Package)
+Install from the **AUR** (once published):
+```bash
+yay -S atoll
+# or
+paru -S atoll
+```
+
+Or download the pre-built `atoll-*.pkg.tar.zst` from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page and install with `pacman`:
 ```bash
 sudo pacman -U atoll-0.1.0-1-x86_64.pkg.tar.zst
 ```
 
-Or build and install directly using the included [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD):
+Or build directly from [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD):
 ```bash
 cd packaging/arch
 makepkg -si
