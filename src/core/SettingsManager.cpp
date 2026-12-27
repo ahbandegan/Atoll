@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSettings>
 #include <QStandardPaths>
@@ -148,12 +149,16 @@ void SettingsManager::load()
 {
     m_data = defaults();
     QFile file(settingsFilePath());
-    if (!file.open(QIODevice::ReadOnly))
+    if (!file.open(QIODevice::ReadOnly)) {
+        syncAutostart();
         return;
+    }
 
     const auto doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject())
+    if (!doc.isObject()) {
+        syncAutostart();
         return;
+    }
 
     const auto loaded = doc.object();
     for (auto it = loaded.constBegin(); it != loaded.constEnd(); ++it) {
@@ -372,7 +377,14 @@ void SettingsManager::setLaunchAtStartup(bool v)
 
 void SettingsManager::syncAutostart() const
 {
-    const QString exePath = QCoreApplication::applicationFilePath();
+    QString exePath = QCoreApplication::applicationFilePath();
+#ifdef Q_OS_LINUX
+    // Inside an AppImage, applicationFilePath() points to a temporary FUSE mount
+    // (/tmp/.mount_...) that vanishes on reboot; use the actual $APPIMAGE path instead.
+    const QString appImagePath = qEnvironmentVariable("APPIMAGE");
+    if (!appImagePath.isEmpty() && QFileInfo::exists(appImagePath))
+        exePath = appImagePath;
+#endif
     if (exePath.isEmpty())
         return;
 
@@ -386,6 +398,8 @@ void SettingsManager::syncAutostart() const
 #elif defined(Q_OS_LINUX)
     const QString autostartDir = QDir::homePath() + QStringLiteral("/.config/autostart");
     const QString desktopPath = autostartDir + QStringLiteral("/atoll.desktop");
+    const bool hasSystemAutostart = QFileInfo::exists(QStringLiteral("/etc/xdg/autostart/atoll.desktop"));
+
     if (launchAtStartup()) {
         QDir().mkpath(autostartDir);
         QFile f(desktopPath);
@@ -396,10 +410,25 @@ void SettingsManager::syncAutostart() const
                << "Name=Atoll\n"
                << "Comment=Dynamic Island & Desktop HUD\n"
                << "Exec=\"" << exePath << "\"\n"
+               << "Icon=atoll\n"
                << "Terminal=false\n"
                << "StartupNotify=false\n"
+               << "Hidden=false\n"
                << "X-GNOME-Autostart-enabled=true\n"
                << "Categories=Utility;\n";
+        }
+    } else if (hasSystemAutostart) {
+        // Override system-wide /etc/xdg/autostart/atoll.desktop per XDG Autostart spec
+        QDir().mkpath(autostartDir);
+        QFile f(desktopPath);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            QTextStream ts(&f);
+            ts << "[Desktop Entry]\n"
+               << "Type=Application\n"
+               << "Name=Atoll\n"
+               << "Exec=\"" << exePath << "\"\n"
+               << "Hidden=true\n"
+               << "X-GNOME-Autostart-enabled=false\n";
         }
     } else {
         QFile::remove(desktopPath);

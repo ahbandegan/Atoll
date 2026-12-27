@@ -50,7 +50,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "startup"; Description: "Launch {#MyAppName} automatically at Windows startup"; GroupDescription: "Startup:"; Flags: unchecked
+Name: "startup"; Description: "Launch {#MyAppName} automatically at Windows startup"; GroupDescription: "Startup:"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

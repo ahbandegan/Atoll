@@ -202,6 +202,9 @@ if(UNIX AND NOT APPLE)
     install(FILES packaging/atoll.desktop
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications
     )
+    install(FILES packaging/atoll.desktop
+        DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/autostart
+    )
     install(FILES assets/atoll.svg
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps
     )
