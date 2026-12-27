@@ -55,7 +55,7 @@ jobs:
         shell: pwsh
         run: cmake --build build --parallel
 
-      - name: Deploy Qt runtime & package portable ZIP
+      - name: Deploy Qt runtime & build Windows Setup installer + ZIP
         shell: pwsh
         run: |
           $tag = if ("${{ inputs.release_tag }}" -ne "") {
@@ -65,6 +65,8 @@ jobs:
           } else {
             "dev-${{ github.sha }}".Substring(0, 11)
           }
+
+          $ver = if ($tag -match '^v?(\d+\.\d+\.\d+)') { $Matches[1] } else { "0.1.0" }
 
           $stage = "dist/Atoll-$tag-windows-x64"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
@@ -81,23 +83,65 @@ jobs:
             --no-opengl-sw `
             "$stage/atoll.exe"
 
+          # Bundle MSVC CRT DLLs so Atoll runs cleanly without pre-installed VC++ Redistributable
+          if ($env:VCToolsRedistDir) {
+            $crtDir = Get-ChildItem -Path (Join-Path $env:VCToolsRedistDir "x64") -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($crtDir) {
+              Copy-Item (Join-Path $crtDir.FullName "*.dll") "$stage/" -Force
+            }
+          }
+
+          # Portable ZIP
           $zipPath = "dist/Atoll-$tag-windows-x64.zip"
           Compress-Archive -Path "$stage/*" -DestinationPath $zipPath -Force
+
+          # Inno Setup Installer (.exe)
+          $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+
+          $stageAbs = (Resolve-Path $stage).Path
+          $distAbs  = (Resolve-Path "dist").Path
+          & $iscc `
+            "/DMyAppVersion=$ver" `
+            "/DMyAppTag=$tag" `
+            "/DStageDir=$stageAbs" `
+            "/DOutDir=$distAbs" `
+            "packaging\windows\AtollSetup.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC failed with exit code $LASTEXITCODE"
+          }
+
+          $setupPath = "dist/Atoll-$tag-windows-x64-Setup.exe"
+          if (-not (Test-Path $setupPath)) {
+            throw "Expected installer not found at $setupPath"
+          }
+
+          echo "SETUP_PATH=$setupPath" >> $env:GITHUB_ENV
           echo "ZIP_PATH=$zipPath" >> $env:GITHUB_ENV
           echo "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
-      - name: Upload Windows build artifact
+      - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Atoll-windows-x64
-          path: ${{ env.ZIP_PATH }}
+          path: |
+            ${{ env.SETUP_PATH }}
+            ${{ env.ZIP_PATH }}
 
-      - name: Attach Windows ZIP to GitHub Release
+      - name: Attach Windows Setup EXE & ZIP to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          files: ${{ env.ZIP_PATH }}
+          files: |
+            ${{ env.SETUP_PATH }}
+            ${{ env.ZIP_PATH }}
 
   build-linux:
     name: Linux x64 (Ubuntu + Qt 6)

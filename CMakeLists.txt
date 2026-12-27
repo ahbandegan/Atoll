@@ -78,6 +78,7 @@ set(ATOLL_CORE_SOURCES
 set(ATOLL_PLATFORM_SOURCES)
 if(WIN32)
     list(APPEND ATOLL_PLATFORM_SOURCES
+        packaging/windows/atoll.rc
         src/platform/windows/WinPlatformWindow.h
         src/platform/windows/WinPlatformWindow.cpp
         src/platform/windows/WinFullscreenDetector.h

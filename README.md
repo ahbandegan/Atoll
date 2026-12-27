@@ -54,7 +54,7 @@ makepkg -si
 ```
 
 ### Windows 10 / 11
-Download `Atoll-v0.1.0-windows-x64.zip` from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page (built automatically via GitHub Actions), extract it, and run `atoll.exe`.
+Download **`Atoll-v0.1.0-windows-x64-Setup.exe`** (installer) or `Atoll-v0.1.0-windows-x64.zip` (portable) from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page (built automatically via GitHub Actions).
 
 ---
 
