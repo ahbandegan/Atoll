@@ -92,7 +92,7 @@ Item {
 
             Text {
                 Layout.leftMargin: 10
-                text: "Atoll 0.1\n" + platformBackend
+                text: "Atoll 0.2.0\n" + platformBackend
                 color: theme.textTertiary; font.pixelSize: 10
                 wrapMode: Text.Wrap; Layout.fillWidth: true
             }

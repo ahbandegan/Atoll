@@ -165,7 +165,7 @@ private slots:
         QVERIFY(tmp.isValid());
         setupIsolatedEnv(tmp);
 
-        const QString fakeAppImage = tmp.path() + QStringLiteral("/Atoll-0.1.0-x86_64.AppImage");
+        const QString fakeAppImage = tmp.path() + QStringLiteral("/Atoll-0.2.0-x86_64.AppImage");
         {
             QFile f(fakeAppImage);
             QVERIFY(f.open(QIODevice::WriteOnly));

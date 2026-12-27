@@ -169,7 +169,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("Atoll"));
     app.setApplicationName(QStringLiteral("Atoll"));
-    app.setApplicationVersion(QStringLiteral("0.1.0"));
+    app.setApplicationVersion(QStringLiteral("0.2.0"));
     app.setQuitOnLastWindowClosed(false);
 
     // Single-instance guard via QLocalServer

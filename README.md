@@ -18,7 +18,7 @@ Built for ultra-low idle CPU (~0% idle) and RAM usage with hardware-accelerated 
 - **Flexible Placement & Free Drag:** Dock to `Top`, `Bottom`, `Taskbar`, **Vertical `Left` / `Right` side dock**, or **drag freely anywhere on the screen** (from either the collapsed pill or the expanded panel header) with smart on-screen expansion bounds.
 - **Customizable & Reorderable Island Bar:** Individually toggle and reorder every collapsed widget (`AI Quota`, `Media`, `CPU`, `RAM`, `Open Apps`, `Devices`, `Files`, `Notices`, `Agenda`, `Weather`, `Clock`), adjust bar height, auto/manual width, hover & auto-collapse delays.
 - **Theming & Visuals:** **Catppuccin Mocha** default dark theme + `Dark`, `Light`, `One Dark Pro`, `GitHub Dark`, `GitHub Light`, `Dracula`, `Night Owl`, custom JSON theme loading, **custom accent color picker**, opacity, corner radius (`8–28px`), border thickness (`0–2.5px`), UI scale (`85–125%`), and custom font family.
-- **Display & System Integration:** Launch at startup (Linux XDG autostart & Windows registry), OLED pixel-shift (`1px / 2min`), fullscreen auto-hide, mouse pass-through (`Ctrl+Alt+P`), global shortcuts (`Alt+Space`), and resource profiles (`Saver`, `Balanced`, `Smooth`).
+- **Display & System Integration:** Automatic launch at startup across all platforms (Linux XDG autostart via `/etc/xdg/autostart` + `~/.config/autostart` with native AppImage `$APPIMAGE` support and XDG `Hidden=true` override, plus Windows installer & registry autostart synced on first run), OLED pixel-shift (`1px / 2min`), fullscreen auto-hide, mouse pass-through (`Ctrl+Alt+P`), global shortcuts (`Alt+Space`), and resource profiles (`Saver`, `Balanced`, `Smooth`).
 
 ### 8 Built-in Modules
 1. **AI Usage:** Up to 7 simultaneous tool columns (`Claude`, `Codex`, `Grok Build`, `Antigravity`, `OpenCode`, `DeepSeek`, `OpenRouter`), read-only local session & token/cost breakdown, nested concentric quota rings, and 70% / 90% collapsed alerts.
@@ -34,17 +34,12 @@ Built for ultra-low idle CPU (~0% idle) and RAM usage with hardware-accelerated 
 
 ## Installation
 
-### Arch Linux (AUR or Pre-built Package)
-Install from the **AUR** (once published):
+### Arch Linux (AUR)
+Install directly from the **[AUR](https://aur.archlinux.org/packages/atoll)**:
 ```bash
 yay -S atoll
 # or
 paru -S atoll
-```
-
-Or download the pre-built `atoll-*.pkg.tar.zst` from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page and install with `pacman`:
-```bash
-sudo pacman -U atoll-0.1.0-1-x86_64.pkg.tar.zst
 ```
 
 Or build directly from [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD):
@@ -53,8 +48,21 @@ cd packaging/arch
 makepkg -si
 ```
 
+### Debian / Ubuntu (`.deb`)
+Download **`atoll_0.2.0_amd64.deb`** from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page and install with `apt`:
+```bash
+sudo apt install ./atoll_0.2.0_amd64.deb
+```
+
+### Linux (Universal AppImage)
+Download **`Atoll-0.2.0-x86_64.AppImage`** from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page, make it executable, and run it:
+```bash
+chmod +x Atoll-0.2.0-x86_64.AppImage
+./Atoll-0.2.0-x86_64.AppImage
+```
+
 ### Windows 10 / 11
-Download **`Atoll-v0.1.0-windows-x64-Setup.exe`** (installer) or `Atoll-v0.1.0-windows-x64.zip` (portable) from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page (built automatically via GitHub Actions).
+Download **`Atoll-v0.2.0-windows-x64-Setup.exe`** (installer with automatic Windows startup enabled by default) or `Atoll-v0.2.0-windows-x64.zip` (portable) from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page (built automatically via GitHub Actions).
 
 ---
 
@@ -72,6 +80,7 @@ Download **`Atoll-v0.1.0-windows-x64-Setup.exe`** (installer) or `Atoll-v0.1.0-w
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
+ctest --test-dir build --output-on-failure
 ./build/atoll
 ```
 
