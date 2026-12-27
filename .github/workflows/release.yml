@@ -73,8 +73,7 @@ jobs:
           Copy-Item "THIRD_PARTY_NOTICES.md" "$stage/THIRD_PARTY_NOTICES.md"
           Copy-Item "README.md" "$stage/README.md"
 
-          $windeploy = Join-Path "${{ steps.install-qt.outputs.qtDir }}" "bin\windeployqt.exe"
-          & $windeploy `
+          windeployqt.exe `
             --qmldir qml `
             --release `
             --no-translations `
