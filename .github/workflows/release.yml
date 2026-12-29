@@ -258,9 +258,31 @@ jobs:
           QMAKE_BIN="$(command -v qmake6 || command -v qmake || echo "${Qt6_DIR:-}/bin/qmake")"
           QT_ROOT="$(dirname "$(dirname "$QMAKE_BIN")")"
           echo "Using Qt root: $QT_ROOT (qmake: $QMAKE_BIN)"
+
+          # Remove unused Qt plugins/styles before linuxdeploy runs so it never pulls broken/bloated transitive deps
+          rm -rf \
+            "${QT_ROOT}/plugins/sqldrivers/libqsqlmimer.so" \
+            "${QT_ROOT}/plugins/sqldrivers/libqsqlodbc.so" \
+            "${QT_ROOT}/plugins/sqldrivers/libqsqlpsql.so" \
+            "${QT_ROOT}/plugins/sqldrivers/libqsqlmysql.so" \
+            "${QT_ROOT}/plugins/tls/libqgnutlsbackend.so" \
+            "${QT_ROOT}/plugins/iconengines/libqsvgicon.so" \
+            "${QT_ROOT}/plugins/imageformats/libqsvg.so" \
+            "${QT_ROOT}/plugins/imageformats/libqgif.so" \
+            "${QT_ROOT}/plugins/imageformats/libqtiff.so" \
+            "${QT_ROOT}/plugins/imageformats/libqwbmp.so" \
+            "${QT_ROOT}/plugins/imageformats/libqpdf.so" \
+            "${QT_ROOT}/qml/QtQuick/Controls/Material" \
+            "${QT_ROOT}/qml/QtQuick/Controls/Universal" \
+            "${QT_ROOT}/qml/QtQuick/Controls/Imagine" \
+            "${QT_ROOT}/qml/QtQuick/Controls/Fusion" \
+            "${QT_ROOT}/qml/QtQuick/Controls/FluentWinUI3" \
+            "${QT_ROOT}/qml/QtQuick/Controls/macOS" \
+            "${QT_ROOT}/qml/QtQuick/Controls/iOS"
+
           export QMAKE="$QMAKE_BIN"
           export QML_SOURCES_PATHS="$PWD/qml"
-          export EXTRA_QT_PLUGINS="tls;sqldrivers;multimedia;imageformats;wayland-graphics-integration-client;wayland-shell-integration"
+          export EXTRA_QT_PLUGINS="tls/libqopensslbackend.so;sqldrivers/libqsqlite.so;multimedia;imageformats;wayland-graphics-integration-client;wayland-shell-integration"
           export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so"
           export LD_LIBRARY_PATH="${QT_ROOT}/lib:${LD_LIBRARY_PATH:-}"
 
