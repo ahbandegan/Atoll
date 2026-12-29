@@ -55,6 +55,7 @@ class AiUsageModule : public QObject {
     Q_PROPERTY(QString detailsPeriod READ detailsPeriod WRITE setDetailsPeriod NOTIFY updated) // today | week
     Q_PROPERTY(QString detailsToolFilter READ detailsToolFilter WRITE setDetailsToolFilter NOTIFY updated)
     Q_PROPERTY(bool showingDetails READ showingDetails WRITE setShowingDetails NOTIFY updated)
+    Q_PROPERTY(QStringList enabledTools READ enabledTools NOTIFY updated)
 
 public:
     explicit AiUsageModule(SettingsManager *settings,
@@ -73,6 +74,7 @@ public:
     void setDetailsToolFilter(const QString &toolId);
     bool showingDetails() const;
     void setShowingDetails(bool show);
+    QStringList enabledTools() const;
 
     Q_INVOKABLE void refreshAll();
     Q_INVOKABLE void setApiKey(const QString &toolId, const QString &apiKey);

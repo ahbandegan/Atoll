@@ -635,7 +635,7 @@ QVariantList AiUsageModule::collapsedRings() const
 {
     QVariantList out;
     for (const auto &c : m_columns) {
-        if (!c.connected) continue;
+        if (!c.connected || c.quotas.isEmpty()) continue;
         QVariantMap ring;
         ring["id"] = c.id;
         ring["letter"] = c.displayName.left(1).toUpper();
@@ -702,6 +702,7 @@ QString AiUsageModule::detailsToolFilter() const { return m_detailsToolFilter; }
 void AiUsageModule::setDetailsToolFilter(const QString &toolId) { if (m_detailsToolFilter != toolId) { m_detailsToolFilter = toolId; emit updated(); } }
 bool AiUsageModule::showingDetails() const { return m_showingDetails; }
 void AiUsageModule::setShowingDetails(bool show) { if (m_showingDetails != show) { m_showingDetails = show; emit updated(); } }
+QStringList AiUsageModule::enabledTools() const { return m_enabledTools; }
 
 void AiUsageModule::setApiKey(const QString &toolId, const QString &apiKey)
 {

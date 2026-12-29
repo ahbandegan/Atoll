@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QFile>
+#include <QFontDatabase>
 #include <QIcon>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -19,16 +20,21 @@
 #include <memory>
 
 #include "core/AppController.h"
+#include "core/LocalizationManager.h"
 #include "core/SecurityVault.h"
 #include "core/SettingsManager.h"
 #include "core/ThemeManager.h"
 #include "modules/AiUsageModule.h"
 #include "modules/ClipboardShelfModule.h"
 #include "modules/DeviceBatteriesModule.h"
+#include "modules/FocusToolsModule.h"
+#include "modules/LocalMusicModule.h"
 #include "modules/MediaModule.h"
 #include "modules/NoticesAgentsModule.h"
 #include "modules/PlannerModule.h"
+#include "modules/SolarExtrasModule.h"
 #include "modules/SystemMonitorModule.h"
+#include "modules/TranslateModule.h"
 #include "modules/WeatherModule.h"
 
 #ifdef Q_OS_WIN
@@ -169,8 +175,11 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("Atoll"));
     app.setApplicationName(QStringLiteral("Atoll"));
-    app.setApplicationVersion(QStringLiteral("0.2.0"));
+    app.setApplicationVersion(QStringLiteral("1.0.0"));
     app.setQuitOnLastWindowClosed(false);
+
+    // Load bundled Estedad font for crisp Persian & bilingual typography
+    QFontDatabase::addApplicationFont(QStringLiteral(":/atoll/fonts/Estedad-Medium.ttf"));
 
     // Single-instance guard via QLocalServer
     const QString serverName = QStringLiteral("atoll_single_instance_v1");
@@ -191,6 +200,7 @@ int main(int argc, char *argv[])
 
     // Core subsystems
     Atoll::SettingsManager settings;
+    Atoll::LocalizationManager i18n(&settings);
     Atoll::ThemeManager theme(&settings);
     Atoll::SecurityVault vault(settings.configDir());
 
@@ -217,13 +227,17 @@ int main(int argc, char *argv[])
 
     // Feature Modules
     Atoll::AiUsageModule aiUsageModule(&settings, &theme, &vault, &controller);
-    Atoll::MediaModule mediaModule(&settings, &controller, std::move(mediaProvider));
+    Atoll::LocalMusicModule localMusicModule(&settings, &controller);
+    Atoll::MediaModule mediaModule(&settings, &controller, std::move(mediaProvider), &localMusicModule);
     Atoll::SystemMonitorModule monitorModule(&settings, &controller, std::move(statsProvider));
     Atoll::DeviceBatteriesModule devicesModule(&settings, &theme, &controller, std::move(deviceProvider));
     Atoll::ClipboardShelfModule clipboardModule(&settings, &controller);
     Atoll::NoticesAgentsModule noticesModule(&settings, &vault, &controller, std::move(notifListener));
     Atoll::PlannerModule plannerModule(&settings, &controller);
     Atoll::WeatherModule weatherModule(&settings, &vault, &controller);
+    Atoll::SolarExtrasModule solarExtrasModule(&settings, &controller);
+    Atoll::FocusToolsModule focusToolsModule(&settings, &controller);
+    Atoll::TranslateModule translateModule(&settings, &controller);
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&]() {
         while (auto *client = instanceServer.nextPendingConnection()) {
@@ -233,33 +247,60 @@ int main(int argc, char *argv[])
                     controller.toggleExpand(true);
                 else if (msg == "settings")
                     controller.openSettings();
+                else if (msg.startsWith("page:"))
+                    controller.openPage(QString::fromUtf8(msg.mid(5)), true);
                 client->disconnectFromServer();
             });
             QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
         }
     });
 
-    // System tray icon & menu
+    // System tray icon & bilingual menu
     QSystemTrayIcon tray(createTrayIcon());
-    tray.setToolTip(QStringLiteral("Atoll — Dynamic Island HUD"));
+    tray.setToolTip(QStringLiteral("Atoll 1.0.0 — Dynamic Island HUD"));
 
     QMenu trayMenu;
-    auto *actToggle = trayMenu.addAction(QStringLiteral("Expand / Collapse"));
-    auto *actCycleStyle = trayMenu.addAction(QStringLiteral("Cycle Style (Notch / Capsule / Indicator)"));
-    auto *actPassThrough = trayMenu.addAction(QStringLiteral("Mouse Pass-Through"));
+    auto *actToggle = trayMenu.addAction(i18n.tr(QStringLiteral("trayExpand")));
+    auto *actCycleStyle = trayMenu.addAction(i18n.tr(QStringLiteral("trayCycleStyle")));
+    auto *actPassThrough = trayMenu.addAction(i18n.tr(QStringLiteral("trayPassThrough")));
     actPassThrough->setCheckable(true);
     actPassThrough->setChecked(settings.mousePassThrough());
-    auto *actHide = trayMenu.addAction(QStringLiteral("Hide / Show Island"));
+    auto *actDnd = trayMenu.addAction(i18n.tr(QStringLiteral("trayDnd")));
+    actDnd->setCheckable(true);
+    actDnd->setChecked(settings.doNotDisturb());
+    auto *actCaffeine = trayMenu.addAction(i18n.tr(QStringLiteral("trayKeepAwake")));
+    actCaffeine->setCheckable(true);
+    actCaffeine->setChecked(settings.keepAwake());
+    auto *actHide = trayMenu.addAction(i18n.tr(QStringLiteral("trayHide")));
     trayMenu.addSeparator();
-    auto *actSettings = trayMenu.addAction(QStringLiteral("Settings"));
+    auto *actLang = trayMenu.addAction(i18n.tr(QStringLiteral("trayLanguage")));
+    auto *actSettings = trayMenu.addAction(i18n.tr(QStringLiteral("traySettings")));
     trayMenu.addSeparator();
-    auto *actQuit = trayMenu.addAction(QStringLiteral("Quit Atoll"));
+    auto *actQuit = trayMenu.addAction(i18n.tr(QStringLiteral("trayQuit")));
+
+    auto refreshTrayLabels = [&]() {
+        actToggle->setText(i18n.tr(QStringLiteral("trayExpand")));
+        actCycleStyle->setText(i18n.tr(QStringLiteral("trayCycleStyle")));
+        actPassThrough->setText(i18n.tr(QStringLiteral("trayPassThrough")));
+        actDnd->setText(i18n.tr(QStringLiteral("trayDnd")));
+        actCaffeine->setText(i18n.tr(QStringLiteral("trayKeepAwake")));
+        actHide->setText(i18n.tr(QStringLiteral("trayHide")));
+        actLang->setText(i18n.tr(QStringLiteral("trayLanguage")));
+        actSettings->setText(i18n.tr(QStringLiteral("traySettings")));
+        actQuit->setText(i18n.tr(QStringLiteral("trayQuit")));
+    };
 
     QObject::connect(actToggle, &QAction::triggered, &controller, [&]() { controller.toggleExpand(false); });
     QObject::connect(actCycleStyle, &QAction::triggered, &controller, &Atoll::AppController::cycleCollapsedStyle);
     QObject::connect(actPassThrough, &QAction::toggled, &controller, &Atoll::AppController::setMousePassThrough);
+    QObject::connect(actDnd, &QAction::toggled, &settings, &Atoll::SettingsManager::setDoNotDisturb);
+    QObject::connect(actCaffeine, &QAction::toggled, &settings, &Atoll::SettingsManager::setKeepAwake);
+    QObject::connect(actLang, &QAction::triggered, &i18n, &Atoll::LocalizationManager::toggleLanguage);
+    QObject::connect(&i18n, &Atoll::LocalizationManager::languageChanged, &app, refreshTrayLabels);
     QObject::connect(&settings, &Atoll::SettingsManager::settingsChanged, &app, [&]() {
         actPassThrough->setChecked(settings.mousePassThrough());
+        actDnd->setChecked(settings.doNotDisturb());
+        actCaffeine->setChecked(settings.keepAwake());
     });
     QObject::connect(actHide, &QAction::triggered, &controller, &Atoll::AppController::toggleHidden);
     QObject::connect(actSettings, &QAction::triggered, &controller, &Atoll::AppController::openSettings);
@@ -278,11 +319,13 @@ int main(int argc, char *argv[])
     // QML Engine
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
+    engine.rootContext()->setContextProperty(QStringLiteral("i18n"), &i18n);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
     engine.rootContext()->setContextProperty(QStringLiteral("vault"), &vault);
     engine.rootContext()->setContextProperty(QStringLiteral("appController"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("platformBackend"), platformWindow->platformBackendName());
     engine.rootContext()->setContextProperty(QStringLiteral("aiUsageModule"), &aiUsageModule);
+    engine.rootContext()->setContextProperty(QStringLiteral("localMusicModule"), &localMusicModule);
     engine.rootContext()->setContextProperty(QStringLiteral("mediaModule"), &mediaModule);
     engine.rootContext()->setContextProperty(QStringLiteral("monitorModule"), &monitorModule);
     engine.rootContext()->setContextProperty(QStringLiteral("devicesModule"), &devicesModule);
@@ -290,6 +333,9 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("noticesModule"), &noticesModule);
     engine.rootContext()->setContextProperty(QStringLiteral("plannerModule"), &plannerModule);
     engine.rootContext()->setContextProperty(QStringLiteral("weatherModule"), &weatherModule);
+    engine.rootContext()->setContextProperty(QStringLiteral("solarExtrasModule"), &solarExtrasModule);
+    engine.rootContext()->setContextProperty(QStringLiteral("focusToolsModule"), &focusToolsModule);
+    engine.rootContext()->setContextProperty(QStringLiteral("translateModule"), &translateModule);
 
     QObject::connect(
         &engine,

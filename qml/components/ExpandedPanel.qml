@@ -5,26 +5,38 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    readonly property var pageTitles: ({
-        "ai":        "AI Usage",
-        "media":     "Music",
-        "monitor":   "System Monitor",
-        "devices":   "Device Batteries",
-        "clipboard": "Clipboard & File Transfer",
-        "notices":   "Notices & Agents",
-        "planner":   "Planner",
-        "weather":   "Weather"
-    })
+    LayoutMirroring.enabled: false
+    LayoutMirroring.childrenInherit: false
+
+    readonly property bool compactHeader: width < 560
+
+    function pageTitle(pageId) {
+        switch (pageId) {
+        case "ai":        return i18n.s.pageAi
+        case "media":     return i18n.s.pageMedia
+        case "planner":   return i18n.s.pagePlanner
+        case "focus":     return i18n.s.pageFocus
+        case "monitor":   return i18n.s.pageMonitor
+        case "devices":   return i18n.s.pageDevices
+        case "clipboard": return i18n.s.pageClipboard
+        case "notices":   return i18n.s.pageNotices
+        case "weather":   return i18n.s.pageWeather
+        case "translate": return i18n.s.pageTranslate
+        default:          return pageId
+        }
+    }
 
     readonly property var pageFiles: ({
         "ai":        "../pages/AiUsagePage.qml",
         "media":     "../pages/MediaPage.qml",
+        "planner":   "../pages/PlannerPage.qml",
+        "focus":     "../pages/FocusToolsPage.qml",
         "monitor":   "../pages/SystemMonitorPage.qml",
         "devices":   "../pages/DeviceBatteriesPage.qml",
         "clipboard": "../pages/ClipboardShelfPage.qml",
         "notices":   "../pages/NoticesAgentsPage.qml",
-        "planner":   "../pages/PlannerPage.qml",
-        "weather":   "../pages/WeatherPage.qml"
+        "weather":   "../pages/WeatherPage.qml",
+        "translate": "../pages/TranslatePage.qml"
     })
 
     readonly property var visiblePages: {
@@ -32,10 +44,10 @@ Item {
         const enabled = settings.enabledPages
         let list = []
         for (let i = 0; i < order.length; ++i) {
-            if (enabled.indexOf(order[i]) !== -1 && pageTitles[order[i]])
+            if (enabled.indexOf(order[i]) !== -1 && pageFiles[order[i]])
                 list.push(order[i])
         }
-        if (list.length === 0) list.push("ai")
+        if (list.length === 0) list.push("media")
         return list
     }
 
@@ -51,18 +63,21 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 18
-        anchors.rightMargin: 18
-        anchors.topMargin: 12
-        anchors.bottomMargin: 14
-        spacing: 12
+        anchors.leftMargin: root.compactHeader ? 10 : 14
+        anchors.rightMargin: root.compactHeader ? 10 : 14
+        anchors.topMargin: 10
+        anchors.bottomMargin: 12
+        spacing: 8
 
-        // Top Bar: Icon-Only Segmented Pill | Centered Clock (Drag handle!) | Minimal Right Actions
+        // =====================================================================
+        // FULLY RESPONSIVE STUDIO TOP NAVIGATION DOCK (never overlaps down to 420px)
+        // =====================================================================
         Item {
+            id: topHeader
             Layout.fillWidth: true
             Layout.preferredHeight: 32
 
-            // Drag handle across the top header bar to move the panel freely anywhere on screen
+            // Background Header Drag Handle (double-click snaps back to docked edge!)
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton
@@ -72,7 +87,7 @@ Item {
                 onPressed: (m) => { px = m.x; py = m.y; dragging = false }
                 onPositionChanged: (m) => {
                     if (!(m.buttons & Qt.LeftButton)) return
-                    if (!dragging && (Math.abs(m.x - px) > 5 || Math.abs(m.y - py) > 5)) {
+                    if (!dragging && (Math.abs(m.x - px) > 7 || Math.abs(m.y - py) > 7)) {
                         dragging = true
                         appController.beginIslandDrag(Math.round(islandShell.x), Math.round(islandShell.y))
                     }
@@ -83,132 +98,246 @@ Item {
                     if (dragging) {
                         dragging = false
                         appController.endIslandDrag()
+                        rootWindow.syncLiveInputMask()
+                    }
+                }
+                onDoubleClicked: {
+                    if (settings.customPosition) {
+                        appController.resetCustomPosition()
                         rootWindow.syncInputMaskToTarget()
-                        Qt.callLater(rootWindow.syncInputMaskToTarget)
                     }
                 }
             }
 
-            Rectangle {
-                id: switcherPill
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                height: 32
-                width: switcherRow.implicitWidth + 6
-                radius: 10
-                color: theme.switchFill
-                border.width: 1
-                border.color: theme.hairline
+            RowLayout {
+                anchors.fill: parent
+                spacing: 8
 
-                Row {
-                    id: switcherRow
-                    anchors.centerIn: parent
-                    spacing: 2
+                readonly property bool canShowCenterClock: root.width >= (switcherRow.implicitWidth + rightControls.implicitWidth + 150)
 
-                    Repeater {
-                        model: root.visiblePages
-                        delegate: Rectangle {
-                            readonly property string pageId: modelData
-                            readonly property bool active: !appController.settingsOpen && appController.activePageId === pageId
-                            width: 30; height: 26
-                            radius: 7
-                            color: active ? theme.fillSelected : (tabArea.containsMouse ? theme.hover : "transparent")
+                // Left Navigation Dock: always gets its full preferredWidth first (all 9 tabs visible!)
+                // and only scrolls horizontally if the panel itself is shrunk narrower than the dock + right controls.
+                Rectangle {
+                    id: switcherDock
+                    Layout.preferredHeight: 32
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 100
+                    Layout.preferredWidth: switcherRow.implicitWidth + 10
+                    Layout.maximumWidth: switcherRow.implicitWidth + 10
+                    radius: 10
+                    color: theme.switchFill
+                    border.width: 1
+                    border.color: theme.hairline
+                    clip: true
 
-                            AtollIcon {
-                                anchors.centerIn: parent
-                                width: 15; height: 15
-                                name: pageId
-                                color: active ? theme.textPrimary : (tabArea.containsMouse ? theme.textPrimary : theme.textSecondary)
+                    Flickable {
+                        id: dockFlick
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        contentWidth: switcherRow.implicitWidth
+                        contentHeight: height
+                        clip: true
+                        interactive: contentWidth > width + 2
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        Row {
+                            id: switcherRow
+                            height: dockFlick.height
+                            spacing: 2
+
+                            Repeater {
+                                model: root.visiblePages
+                                delegate: Rectangle {
+                                    readonly property string pageId: modelData
+                                    readonly property bool active: !appController.settingsOpen && appController.activePageId === pageId
+                                    readonly property bool showLabel: active && root.width >= 580
+
+                                    height: 26
+                                    width: showLabel ? (tabInner.implicitWidth + 16) : 27
+                                    radius: 7
+                                    color: active
+                                           ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
+                                           : (tabArea.containsMouse ? theme.hover : "transparent")
+                                    border.width: active ? 1 : 0
+                                    border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.42)
+
+                                    Behavior on width {
+                                        enabled: settings.animationsEnabled
+                                        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                                    }
+
+                                    Row {
+                                        id: tabInner
+                                        anchors.centerIn: parent
+                                        spacing: 5
+
+                                        AtollIcon {
+                                            width: 14; height: 14
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: pageId
+                                            color: active ? theme.accent : (tabArea.containsMouse ? theme.textPrimary : theme.textSecondary)
+                                        }
+
+                                        Text {
+                                            visible: showLabel
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.pageTitle(pageId)
+                                            color: theme.textPrimary
+                                            font.pixelSize: 11
+                                            font.weight: Font.DemiBold
+                                            font.family: theme.persianFontFamily
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: !active && (
+                                            (pageId === "media" && typeof mediaModule !== "undefined" && mediaModule && mediaModule.playing) ||
+                                            (pageId === "notices" && typeof noticesModule !== "undefined" && noticesModule && (noticesModule.unreadCount > 0 || noticesModule.pendingApprovalCount > 0)) ||
+                                            (pageId === "focus" && typeof focusToolsModule !== "undefined" && focusToolsModule && focusToolsModule.hasActiveClock)
+                                        )
+                                        width: 5; height: 5; radius: 2.5
+                                        anchors.top: parent.top; anchors.right: parent.right
+                                        anchors.topMargin: 3; anchors.rightMargin: 3
+                                        color: pageId === "notices" && noticesModule.pendingApprovalCount > 0 ? theme.caution
+                                               : (pageId === "media" ? theme.accent : theme.success)
+                                    }
+
+                                    MouseArea {
+                                        id: tabArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: appController.activePageId = pageId
+                                    }
+                                }
                             }
+                        }
+                    }
+                }
 
-                            Rectangle {
-                                visible: pageId === "notices" && typeof noticesModule !== "undefined" && noticesModule
-                                         && (noticesModule.unreadCount > 0 || noticesModule.pendingApprovalCount > 0)
-                                width: 6; height: 6; radius: 3
-                                anchors.top: parent.top; anchors.right: parent.right
-                                anchors.topMargin: 3; anchors.rightMargin: 4
-                                color: (typeof noticesModule !== "undefined" && noticesModule && noticesModule.pendingApprovalCount > 0) ? theme.caution : theme.accent
-                            }
+                Item { Layout.fillWidth: true; Layout.preferredWidth: 0; Layout.minimumWidth: 0 }
 
-                            ToolTip.visible: tabArea.containsMouse
-                            ToolTip.delay: 400
-                            ToolTip.text: root.pageTitles[pageId] || pageId
+                // Center Date & Clock Capsule (only shown when all tabs + clock + right controls fit cleanly)
+                Rectangle {
+                    visible: parent.canShowCenterClock
+                    Layout.preferredHeight: 26
+                    Layout.preferredWidth: clockTxt.implicitWidth + 16
+                    radius: 13
+                    color: Qt.rgba(1, 1, 1, theme.isDark ? 0.035 : 0.04)
+                    border.width: 1
+                    border.color: theme.hairline
 
+                    Text {
+                        id: clockTxt
+                        anchors.centerIn: parent
+                        text: appController.clockDate + "  ·  " + appController.clockTime
+                        color: theme.textSecondary
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        font.family: theme.persianFontFamily
+                    }
+                }
+
+                Item { visible: parent.canShowCenterClock; Layout.fillWidth: true; Layout.preferredWidth: 0; Layout.minimumWidth: 0 }
+
+                // Right Quick Actions Capsule
+                Rectangle {
+                    id: rightCapsule
+                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: rightControls.implicitWidth + 8
+                    radius: 10
+                    color: theme.switchFill
+                    border.width: 1
+                    border.color: theme.hairline
+
+                    Row {
+                        id: rightControls
+                        anchors.centerIn: parent
+                        spacing: 2
+
+                        // Snap back to Edge button (when custom position is active)
+                        Rectangle {
+                            visible: settings.customPosition
+                            width: 25; height: 25; radius: 7
+                            color: snapA.containsMouse ? theme.hover : "transparent"
+                            AtollIcon { anchors.centerIn: parent; width: 13; height: 13; name: "snap"; color: theme.accent }
                             MouseArea {
-                                id: tabArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: appController.activePageId = pageId
+                                id: snapA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    appController.resetCustomPosition()
+                                    rootWindow.syncInputMaskToTarget()
+                                }
                             }
                         }
-                    }
-                }
-            }
 
-            // Centered Clock
-            Text {
-                anchors.centerIn: parent
-                visible: parent.width > (switcherPill.width + rightControls.width + 80)
-                text: appController.clockTime
-                color: theme.textSecondary
-                font.pixelSize: 12
-                font.weight: Font.Medium
-                font.family: theme.fontFamily
-            }
+                        // 1-Click Bilingual Language Toggle (EN / فا)
+                        Rectangle {
+                            width: 28; height: 25; radius: 7
+                            color: langA.containsMouse ? theme.hover : theme.fill
+                            Text {
+                                anchors.centerIn: parent
+                                text: i18n.isPersian ? "EN" : "فا"
+                                color: theme.textPrimary
+                                font.pixelSize: 11; font.weight: Font.DemiBold
+                                font.family: theme.persianFontFamily
+                            }
+                            MouseArea { id: langA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: i18n.toggleLanguage() }
+                        }
 
-            // Right Minimal Actions
-            Row {
-                id: rightControls
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
+                        // Do Not Disturb Toggle
+                        Rectangle {
+                            width: 25; height: 25; radius: 7
+                            color: settings.doNotDisturb ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22) : (dndA.containsMouse ? theme.hover : "transparent")
+                            AtollIcon { anchors.centerIn: parent; width: 13; height: 13; name: "moon"; color: settings.doNotDisturb ? theme.accent : theme.textSecondary }
+                            MouseArea { id: dndA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.doNotDisturb = !settings.doNotDisturb }
+                        }
 
-                Rectangle {
-                    visible: !appController.settingsOpen && (appController.activePageId === "ai" || appController.activePageId === "weather" || appController.activePageId === "devices")
-                    width: 28; height: 28; radius: 14
-                    color: refArea.containsMouse ? theme.hover : "transparent"
-                    border.width: 1; border.color: refArea.containsMouse ? theme.outline : theme.hairline
-                    AtollIcon { anchors.centerIn: parent; width: 14; height: 14; name: "refresh"; color: theme.textSecondary }
-                    MouseArea {
-                        id: refArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (appController.activePageId === "ai") aiUsageModule.refreshAll()
-                            else if (appController.activePageId === "weather") weatherModule.refresh()
-                            else if (appController.activePageId === "devices") devicesModule.refreshNow()
+                        // Keep Screen Awake (Caffeine) Toggle
+                        Rectangle {
+                            visible: !root.compactHeader || solarExtrasModule.keepAwakeActive
+                            width: 25; height: 25; radius: 7
+                            color: solarExtrasModule.keepAwakeActive ? Qt.rgba(theme.caution.r, theme.caution.g, theme.caution.b, 0.22) : (cafA.containsMouse ? theme.hover : "transparent")
+                            AtollIcon { anchors.centerIn: parent; width: 13; height: 13; name: "coffee"; color: solarExtrasModule.keepAwakeActive ? theme.caution : theme.textSecondary }
+                            MouseArea { id: cafA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: solarExtrasModule.toggleKeepAwake() }
+                        }
+
+                        // Settings Toggle
+                        Rectangle {
+                            width: 25; height: 25; radius: 7
+                            color: appController.settingsOpen
+                                   ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.20)
+                                   : (gearArea.containsMouse ? theme.hover : "transparent")
+                            AtollIcon {
+                                anchors.centerIn: parent; width: 14; height: 14
+                                name: "settings"
+                                color: appController.settingsOpen ? theme.accent : theme.textSecondary
+                            }
+                            MouseArea {
+                                id: gearArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: appController.settingsOpen = !appController.settingsOpen
+                            }
+                        }
+
+                        // Collapse Chevron
+                        Rectangle {
+                            width: 25; height: 25; radius: 7
+                            color: colArea.containsMouse ? theme.hover : "transparent"
+                            AtollIcon { anchors.centerIn: parent; width: 13; height: 13; name: "chevron-up"; color: theme.textTertiary }
+                            MouseArea { id: colArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: appController.collapse() }
                         }
                     }
-                }
-
-                Rectangle {
-                    width: 28; height: 28; radius: 14
-                    color: appController.settingsOpen ? theme.fillSelected : (gearArea.containsMouse ? theme.hover : "transparent")
-                    border.width: appController.settingsOpen ? 1 : 0
-                    border.color: theme.outline
-                    AtollIcon {
-                        anchors.centerIn: parent; width: 15; height: 15
-                        name: "settings"
-                        color: appController.settingsOpen ? theme.accent : theme.textSecondary
-                    }
-                    ToolTip.visible: gearArea.containsMouse
-                    ToolTip.delay: 400
-                    ToolTip.text: "Settings"
-                    MouseArea {
-                        id: gearArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: appController.settingsOpen = !appController.settingsOpen
-                    }
-                }
-
-                Rectangle {
-                    width: 28; height: 28; radius: 14
-                    color: colArea.containsMouse ? theme.hover : "transparent"
-                    AtollIcon { anchors.centerIn: parent; width: 14; height: 14; name: "chevron-up"; color: theme.textTertiary }
-                    MouseArea { id: colArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: appController.collapse() }
                 }
             }
         }
 
-        // Lazy Page Loader — ONLY instantiates the active page while expanded (massive RAM & CPU savings!)
+        // Subtle Divider Hairline
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: theme.hairline
+        }
+
+        // Lazy Page Loader
         Loader {
             id: pageLoader
             Layout.fillWidth: true
@@ -217,7 +346,7 @@ Item {
             source: {
                 if (appController.settingsOpen)
                     return Qt.resolvedUrl("../pages/SettingsPage.qml")
-                return Qt.resolvedUrl(root.pageFiles[appController.activePageId] || "../pages/AiUsagePage.qml")
+                return Qt.resolvedUrl(root.pageFiles[appController.activePageId] || "../pages/MediaPage.qml")
             }
         }
     }

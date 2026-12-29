@@ -55,7 +55,20 @@ Atoll's strictly read-only peripheral battery support (UPower, BlueZ GATT Batter
 
 ---
 
+## Orbit
+- **Repository:** <https://github.com/hamedsh82/Orbit>
+- **License:** Apache License 2.0
+- **Attribution:** Atoll v1.0.0's Solar Hijri / Iranian civil calendar occasions & holiday countdowns, built-in Local Music player & library design (album carousel, queue ribbon, Smart Mixes, Solar Recap, sleep timer, audio output switching), Solar Extras live system alerts & camera/microphone privacy indicator dots, and Skydive overlap yield behavior are faithfully adapted into native C++20 / Qt 6 from Orbit's open-source design.
+
+---
+
+## Estedad Font
+- **License:** SIL Open Font License 1.1 (`assets/fonts/Estedad-OFL.txt`)
+- **Attribution:** Bundled `Estedad-Medium.ttf` provides crisp Persian and bilingual typography across the Solar Hijri planner, lyrics, notes, and Persian RTL interface.
+
+---
+
 ## Frameworks & Libraries
-- **Qt 6** (Qt Core, Gui, Quick, QuickControls2, Network, Svg, Concurrent, Sql, Widgets, DBus) — LGPLv3 / GPLv3
+- **Qt 6** (Qt Core, Gui, Quick, QuickControls2, Multimedia, Network, Svg, Concurrent, Sql, Widgets, DBus) — LGPLv3 / GPLv3
 - **LayerShellQt** (optional Wayland layer-shell integration on Linux) — LGPL-2.1-only OR LGPL-3.0-only
 - **OpenSSL** (optional AES-256-GCM local secret vault encryption on Linux) — Apache License 2.0

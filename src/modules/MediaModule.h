@@ -14,10 +14,11 @@
 namespace Atoll {
 
 class AppController;
+class LocalMusicModule;
 class SettingsManager;
 
 struct LyricLineItem {
-    double seconds = 0.0;
+    double seconds = -1.0;
     QString text;
 };
 
@@ -30,6 +31,7 @@ class MediaModule : public QObject {
     Q_PROPERTY(QString artist READ artist NOTIFY updated)
     Q_PROPERTY(QString album READ album NOTIFY updated)
     Q_PROPERTY(QString artUrl READ artUrl NOTIFY updated)
+    Q_PROPERTY(QString qualityText READ qualityText NOTIFY updated)
     Q_PROPERTY(QColor coverAccentColor READ coverAccentColor NOTIFY updated)
     Q_PROPERTY(bool playing READ playing NOTIFY updated)
     Q_PROPERTY(bool canSeek READ canSeek NOTIFY updated)
@@ -37,16 +39,26 @@ class MediaModule : public QObject {
     Q_PROPERTY(double durationSec READ durationSec NOTIFY updated)
     Q_PROPERTY(QString positionText READ positionText NOTIFY positionTicked)
     Q_PROPERTY(QString durationText READ durationText NOTIFY updated)
+    Q_PROPERTY(QString remainingText READ remainingText NOTIFY positionTicked)
     Q_PROPERTY(double volume READ volume NOTIFY updated)
+    Q_PROPERTY(bool muted READ muted NOTIFY updated)
     Q_PROPERTY(bool shuffle READ shuffle NOTIFY updated)
     Q_PROPERTY(QString loopStatus READ loopStatus NOTIFY updated)
     Q_PROPERTY(QString pinnedPlayerId READ pinnedPlayerId NOTIFY updated)
     Q_PROPERTY(QVariantList availablePlayers READ availablePlayers NOTIFY updated)
+    Q_PROPERTY(QVariantList activeQueue READ activeQueue NOTIFY updated)
+    Q_PROPERTY(int activeQueueCount READ activeQueueCount NOTIFY updated)
 
     // Lyrics & Visuals
+    Q_PROPERTY(bool isLocalActive READ isLocalActive NOTIFY updated)
+    Q_PROPERTY(bool liked READ liked NOTIFY updated)
+    Q_PROPERTY(bool hasLyrics READ hasLyrics NOTIFY updated)
+    Q_PROPERTY(QVariantList lyricsLines READ lyricsLines NOTIFY updated)
+    Q_PROPERTY(int currentLyricIndex READ currentLyricIndex NOTIFY positionTicked)
     Q_PROPERTY(QString prevLyric READ prevLyric NOTIFY positionTicked)
     Q_PROPERTY(QString currentLyric READ currentLyric NOTIFY positionTicked)
     Q_PROPERTY(QString nextLyric READ nextLyric NOTIFY positionTicked)
+    Q_PROPERTY(QString collapsedText READ collapsedText NOTIFY positionTicked)
     Q_PROPERTY(QString lyricSource READ lyricSource NOTIFY updated)
     Q_PROPERTY(double lyricOffsetSec READ lyricOffsetSec WRITE setLyricOffsetSec NOTIFY updated)
     Q_PROPERTY(QString backgroundStyle READ backgroundStyle WRITE setBackgroundStyle NOTIFY updated) // none | blur | glow
@@ -57,7 +69,15 @@ public:
     explicit MediaModule(SettingsManager *settings,
                          AppController *controller,
                          std::unique_ptr<IMediaProvider> provider,
+                         LocalMusicModule *localMusic = nullptr,
                          QObject *parent = nullptr);
+
+    bool isLocalActive() const;
+    bool liked() const;
+    QString remainingText() const;
+    bool hasLyrics() const;
+    QVariantList lyricsLines() const;
+    int currentLyricIndex() const;
 
     bool hasActivePlayer() const;
     QString playerId() const;
@@ -66,6 +86,7 @@ public:
     QString artist() const;
     QString album() const;
     QString artUrl() const;
+    QString qualityText() const;
     QColor coverAccentColor() const;
     bool playing() const;
     bool canSeek() const;
@@ -74,14 +95,18 @@ public:
     QString positionText() const;
     QString durationText() const;
     double volume() const;
+    bool muted() const;
     bool shuffle() const;
     QString loopStatus() const;
     QString pinnedPlayerId() const;
     QVariantList availablePlayers() const;
+    QVariantList activeQueue() const;
+    int activeQueueCount() const;
 
     QString prevLyric() const;
     QString currentLyric() const;
     QString nextLyric() const;
+    QString collapsedText() const;
     QString lyricSource() const;
     double lyricOffsetSec() const;
     void setLyricOffsetSec(double sec);
@@ -95,13 +120,19 @@ public:
     Q_INVOKABLE void nextTrack();
     Q_INVOKABLE void previousTrack();
     Q_INVOKABLE void seekTo(double seconds);
+    Q_INVOKABLE void setVolume(double vol);
     Q_INVOKABLE void adjustVolume(double delta);
+    Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void toggleShuffle();
     Q_INVOKABLE void cycleLoop();
+    Q_INVOKABLE void toggleLike();
     Q_INVOKABLE void selectPlayer(const QString &playerId);
     Q_INVOKABLE void cyclePlayer();
     Q_INVOKABLE void togglePinCurrentPlayer();
     Q_INVOKABLE void ignorePlayer(const QString &playerName);
+    Q_INVOKABLE void playActiveQueueIndex(int idx);
+
+    static QColor computeVibrantAccent(const QImage &img);
 
 signals:
     void updated();
@@ -111,16 +142,20 @@ signals:
 private:
     void onPlayersUpdated();
     void tickPlaybackAndEq();
-    void loadLyricsForTrack(const MediaTrackInfo &track);
+    void loadLyricsForTrack(const QString &trackTitle, const QString &trackArtist, const QString &trackAlbum,
+                            double trackDurSec, const QString &localPath);
     bool loadLocalLrc(const QString &audioFilePath);
-    void fetchLrcLib(const MediaTrackInfo &track);
+    void fetchLrcLib(const QString &trackTitle, const QString &trackArtist, const QString &trackAlbum, double trackDurSec);
+    void fetchLrcLibSearchFallback(const QString &trackTitle, const QString &trackArtist, const QString &expectedKey);
     void parseLrcText(const QString &lrc, const QString &source);
-    void extractCoverColor(const QString &artUrl);
+    void parsePlainLyrics(const QString &plain, const QString &source);
+    void extractCoverColor(const QString &rawArtUrl);
     void updateActiveLyricLines();
     static QString formatTime(double seconds);
 
     SettingsManager *m_settings = nullptr;
     AppController *m_controller = nullptr;
+    LocalMusicModule *m_localMusic = nullptr;
     std::unique_ptr<IMediaProvider> m_provider;
     QNetworkAccessManager m_nam;
 
@@ -136,11 +171,15 @@ private:
     QStringList m_ignoredPlayers;
 
     double m_interpolatedPos = 0.0;
+    double m_preMuteVolume = 0.75;
     QString m_lastTrackKey;
+    QString m_lastLocalOnlineTrackKey;
     QString m_lastArtUrl;
+    QString m_resolvedRemoteArtUrl;
     QColor m_coverAccentColor = QColor(QStringLiteral("#CBA6F7"));
 
     QVector<LyricLineItem> m_lyrics;
+    int m_currentLyricIdx = -1;
     QString m_lyricSource;
     QString m_prevLyric;
     QString m_currentLyric;

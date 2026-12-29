@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/atoll">
+        <file>fonts/Estedad-Medium.ttf</file>
+        <file>atoll.svg</file>
+    </qresource>
+</RCC>

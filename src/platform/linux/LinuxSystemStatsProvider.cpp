@@ -230,6 +230,9 @@ void LinuxSystemStatsProvider::readGpus(SystemSnapshot &snap, bool includeTemps)
     // 2. Check NVIDIA via nvidia-smi ONLY when Monitor page is actively open (never spawn process while collapsed)
     if (includeTemps && QFile::exists(QStringLiteral("/proc/driver/nvidia/version"))) {
         QProcess proc;
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+        proc.setProcessEnvironment(env);
         proc.start(QStringLiteral("nvidia-smi"),
                    { QStringLiteral("--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw"),
                      QStringLiteral("--format=csv,noheader,nounits") });

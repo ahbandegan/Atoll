@@ -37,6 +37,11 @@ class PlannerModule : public QObject {
     Q_PROPERTY(int viewMonth READ viewMonth NOTIFY updated)
     Q_PROPERTY(QString monthTitle READ monthTitle NOTIFY updated)
     Q_PROPERTY(QString selectedDate READ selectedDate WRITE setSelectedDate NOTIFY updated)
+    Q_PROPERTY(QString selectedDateHeading READ selectedDateHeading NOTIFY updated)
+    Q_PROPERTY(bool selectedIsToday READ selectedIsToday NOTIFY updated)
+    Q_PROPERTY(QStringList weekdayHeaders READ weekdayHeaders NOTIFY updated)
+    Q_PROPERTY(QVariantList dayChips READ dayChips NOTIFY updated)
+    Q_PROPERTY(int pendingTodoCount READ pendingTodoCount NOTIFY updated)
     Q_PROPERTY(QVariantList monthGrid READ monthGrid NOTIFY updated)
     Q_PROPERTY(QVariantList selectedEvents READ selectedEvents NOTIFY updated)
     Q_PROPERTY(QVariantList selectedTodos READ selectedTodos NOTIFY updated)
@@ -54,6 +59,11 @@ public:
     QString monthTitle() const;
     QString selectedDate() const;
     void setSelectedDate(const QString &isoDate);
+    QString selectedDateHeading() const;
+    bool selectedIsToday() const;
+    QStringList weekdayHeaders() const;
+    QVariantList dayChips() const;
+    int pendingTodoCount() const;
 
     QVariantList monthGrid() const;
     QVariantList selectedEvents() const;
@@ -89,6 +99,11 @@ private:
     void loadAll();
     void checkReminders();
     bool eventOccursOn(const PlannerEvent &ev, const QDate &day) const;
+    bool useSolar() const;
+    bool isPersian() const;
+    bool usePersianDigits() const;
+    int weekStartQtDay() const;
+    void syncViewFromDate(const QDate &date);
 
     SettingsManager *m_settings = nullptr;
     AppController *m_controller = nullptr;

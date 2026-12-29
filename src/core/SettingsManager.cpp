@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QSettings>
@@ -51,8 +52,8 @@ QJsonObject SettingsManager::defaults() const
     obj["showDate"] = false;
     obj["autoWidth"] = true;
     obj["collapsedWidth"] = 300;
-    obj["expandedWidth"] = 820;
-    obj["expandedHeight"] = 316;
+    obj["expandedWidth"] = 760;
+    obj["expandedHeight"] = 380;
     obj["animationsEnabled"] = true;
     obj["oledPixelShift"] = false;
     obj["resourceProfile"] = QStringLiteral("Balanced");  // Saver | Balanced | Smooth
@@ -68,12 +69,14 @@ QJsonObject SettingsManager::defaults() const
     QJsonArray defaultPages = {
         QStringLiteral("ai"),
         QStringLiteral("media"),
+        QStringLiteral("planner"),
+        QStringLiteral("focus"),
         QStringLiteral("monitor"),
         QStringLiteral("devices"),
         QStringLiteral("clipboard"),
         QStringLiteral("notices"),
-        QStringLiteral("planner"),
-        QStringLiteral("weather")
+        QStringLiteral("weather"),
+        QStringLiteral("translate")
     };
     obj["pageOrder"] = defaultPages;
     obj["enabledPages"] = defaultPages;
@@ -81,6 +84,7 @@ QJsonObject SettingsManager::defaults() const
     QJsonArray defaultSlotOrder = {
         QStringLiteral("quota"),
         QStringLiteral("media"),
+        QStringLiteral("timer"),
         QStringLiteral("cpu"),
         QStringLiteral("mem"),
         QStringLiteral("apps"),
@@ -95,6 +99,7 @@ QJsonObject SettingsManager::defaults() const
     obj["collapsedSlots"] = QJsonArray{
         QStringLiteral("quota"),
         QStringLiteral("media"),
+        QStringLiteral("timer"),
         QStringLiteral("cpu"),
         QStringLiteral("mem"),
         QStringLiteral("devices"),
@@ -142,6 +147,59 @@ QJsonObject SettingsManager::defaults() const
     obj["hoverExpandDelayMs"] = 100;                      // 40..600 ms
     obj["autoCollapseDelayMs"] = 260;                     // 100..1500 ms
     obj["displayProfiles"] = QJsonObject{};
+
+    // Bilingual
+    obj["language"] = QStringLiteral("en");               // en | fa
+    obj["persianDigits"] = true;
+
+    // Solar Hijri Calendar & Iranian Planner (Orbit parity)
+    obj["calendarType"] = QStringLiteral("solar");        // solar | gregorian
+    obj["weekStartDay"] = QStringLiteral("saturday");     // saturday | monday | sunday
+    obj["solarDualDate"] = true;
+    obj["solarFridayRed"] = true;
+    obj["solarHolidays"] = true;
+    obj["solarEvents"] = true;
+    obj["solarNowruz"] = true;
+    obj["solarNextHoliday"] = true;
+
+    // Solar Extras: Live Alerts, Privacy Indicators & Skydive Yield
+    obj["solarExtrasEnabled"] = true;
+    obj["alertVolume"] = true;
+    obj["alertBrightness"] = true;
+    obj["alertCharger"] = true;
+    obj["alertUsb"] = true;
+    obj["alertHeadset"] = true;
+    obj["alertCapsLock"] = true;
+    obj["alertKeyboardLayout"] = true;
+    obj["alertCopy"] = true;
+    obj["alertMicMute"] = true;
+    obj["alertCameraPrivacy"] = true;
+    obj["alertMicPrivacy"] = true;
+    obj["alertPlayback"] = true;
+    obj["alertDurationMs"] = 2000;
+    obj["skydiveYieldEnabled"] = true;
+    obj["doNotDisturb"] = false;
+    obj["keepAwake"] = false;
+
+    // Local Music Library & Playback (Orbit parity)
+    obj["localMusicFolders"] = QJsonArray{};
+    obj["localMusicRecursive"] = true;
+    obj["localMusicDedupe"] = true;
+    obj["localMusicSkipShort"] = false;
+    obj["localMusicGapless"] = true;
+    obj["localMusicCrossfadeSec"] = 0;
+    obj["localMusicNormalize"] = false;
+    obj["localMusicPauseOnUnplug"] = true;
+    obj["localMusicPauseOnOtherApp"] = true;
+    obj["localMusicSmartShuffle"] = true;
+    obj["localMusicResumeState"] = true;
+
+    // Focus / Pomodoro
+    obj["pomodoroFocusMin"] = 25;
+    obj["pomodoroShortMin"] = 5;
+    obj["pomodoroLongMin"] = 15;
+    obj["pomodoroDnd"] = false;
+
     return obj;
 }
 
@@ -175,6 +233,22 @@ void SettingsManager::load()
         for (const QString &s : slotList) arr.append(s);
         m_data.insert(QStringLiteral("collapsedSlots"), arr);
     }
+    // Ensure new v1.0.0 pages/slots are present for upgraded users
+    auto ensureInArray = [&](const QString &key, const QString &val) {
+        QJsonArray arr = m_data.value(key).toArray();
+        for (const auto &v : arr)
+            if (v.toString() == val) return;
+        arr.append(val);
+        m_data.insert(key, arr);
+    };
+    ensureInArray(QStringLiteral("pageOrder"), QStringLiteral("focus"));
+    ensureInArray(QStringLiteral("enabledPages"), QStringLiteral("focus"));
+    const bool hadTranslate = m_data.value(QStringLiteral("pageOrder")).toArray().contains(QStringLiteral("translate"));
+    ensureInArray(QStringLiteral("pageOrder"), QStringLiteral("translate"));
+    if (!hadTranslate)
+        ensureInArray(QStringLiteral("enabledPages"), QStringLiteral("translate"));
+    ensureInArray(QStringLiteral("collapsedSlotOrder"), QStringLiteral("timer"));
+    ensureInArray(QStringLiteral("collapsedSlots"), QStringLiteral("timer"));
     syncAutostart();
     emit settingsChanged();
 }
@@ -229,6 +303,83 @@ void SettingsManager::resetToDefaults()
     emit settingsChanged();
 }
 
+QString SettingsManager::exportBackup() const
+{
+    const QString outPath = m_dataDir + QStringLiteral("/atoll-settings-backup.json");
+    QFile f(outPath);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return {};
+    f.write(QJsonDocument(m_data).toJson(QJsonDocument::Indented));
+    return outPath;
+}
+
+bool SettingsManager::importBackup(const QString &filePath)
+{
+    QFile f(filePath);
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    const auto doc = QJsonDocument::fromJson(f.readAll());
+    if (!doc.isObject())
+        return false;
+    m_data = defaults();
+    const auto loaded = doc.object();
+    for (auto it = loaded.constBegin(); it != loaded.constEnd(); ++it)
+        m_data.insert(it.key(), it.value());
+    save();
+    syncAutostart();
+    emit settingsChanged();
+    return true;
+}
+
+bool SettingsManager::importBackupDialog()
+{
+    const bool fa = language() == QStringLiteral("fa");
+    const QString path = QFileDialog::getOpenFileName(
+        nullptr,
+        fa ? QStringLiteral("انتخاب فایل پشتیبان تنظیمات") : QStringLiteral("Import Settings Backup"),
+        m_dataDir,
+        QStringLiteral("JSON (*.json)"));
+    if (path.isEmpty())
+        return false;
+    return importBackup(path);
+}
+
+void SettingsManager::applyPreset(const QString &presetId)
+{
+    if (presetId == QStringLiteral("minimal")) {
+        m_data.insert("collapsedStyle", QStringLiteral("Capsule"));
+        m_data.insert("collapsedSlots", QJsonArray{ QStringLiteral("media"), QStringLiteral("timer"), QStringLiteral("clock") });
+        m_data.insert("indicatorOnMaximized", false);
+        m_data.insert("showDate", false);
+    } else if (presetId == QStringLiteral("solar")) {
+        m_data.insert("collapsedStyle", QStringLiteral("Notch"));
+        m_data.insert("calendarType", QStringLiteral("solar"));
+        m_data.insert("weekStartDay", QStringLiteral("saturday"));
+        m_data.insert("solarDualDate", true);
+        m_data.insert("solarFridayRed", true);
+        m_data.insert("solarHolidays", true);
+        m_data.insert("solarEvents", true);
+        m_data.insert("solarNowruz", true);
+        m_data.insert("solarNextHoliday", true);
+        m_data.insert("solarExtrasEnabled", true);
+        m_data.insert("showDate", true);
+    } else if (presetId == QStringLiteral("music")) {
+        m_data.insert("collapsedStyle", QStringLiteral("Capsule"));
+        m_data.insert("collapsedSlots", QJsonArray{ QStringLiteral("media"), QStringLiteral("devices"), QStringLiteral("clock") });
+        m_data.insert("expandedWidth", 780);
+        m_data.insert("expandedHeight", 400);
+    } else if (presetId == QStringLiteral("productivity")) {
+        m_data.insert("collapsedStyle", QStringLiteral("Notch"));
+        m_data.insert("collapsedSlots", QJsonArray{
+            QStringLiteral("quota"), QStringLiteral("timer"), QStringLiteral("cpu"),
+            QStringLiteral("mem"), QStringLiteral("notices"), QStringLiteral("agenda"), QStringLiteral("clock")
+        });
+        m_data.insert("pomodoroDnd", true);
+    }
+    save();
+    emit settingsChanged();
+}
+
 static QStringList toStringList(const QJsonValue &val)
 {
     QStringList out;
@@ -247,7 +398,16 @@ static QJsonArray fromStringList(const QStringList &list)
 }
 
 QString SettingsManager::collapsedStyle() const { return m_data.value("collapsedStyle").toString("Notch"); }
-void SettingsManager::setCollapsedStyle(const QString &v) { setValue("collapsedStyle", v); }
+void SettingsManager::setCollapsedStyle(const QString &v)
+{
+    m_data.insert("collapsedStyle", v);
+    // If user explicitly chooses Notch or Capsule, don't let a stale indicatorOnMaximized override it
+    if (v != QStringLiteral("Indicator") && m_data.value("indicatorOnMaximized").toBool(false))
+        m_data.insert("indicatorOnMaximized", false);
+    save();
+    emit settingUpdated("collapsedStyle");
+    emit settingsChanged();
+}
 
 QString SettingsManager::edgePlacement() const { return m_data.value("edgePlacement").toString("Top"); }
 void SettingsManager::setEdgePlacement(const QString &v)
@@ -274,14 +434,14 @@ void SettingsManager::setShowDate(bool v) { setValue("showDate", v); }
 bool SettingsManager::autoWidth() const { return m_data.value("autoWidth").toBool(true); }
 void SettingsManager::setAutoWidth(bool v) { setValue("autoWidth", v); }
 
-int SettingsManager::collapsedWidth() const { return qBound(180, m_data.value("collapsedWidth").toInt(340), 960); }
-void SettingsManager::setCollapsedWidth(int v) { setValue("collapsedWidth", qBound(180, v, 960)); }
+int SettingsManager::collapsedWidth() const { return qBound(140, m_data.value("collapsedWidth").toInt(300), 960); }
+void SettingsManager::setCollapsedWidth(int v) { setValue("collapsedWidth", qBound(140, v, 960)); }
 
-int SettingsManager::expandedWidth() const { return qBound(480, m_data.value("expandedWidth").toInt(720), 1200); }
-void SettingsManager::setExpandedWidth(int v) { setValue("expandedWidth", qBound(480, v, 1200)); }
+int SettingsManager::expandedWidth() const { return qBound(420, m_data.value("expandedWidth").toInt(760), 1280); }
+void SettingsManager::setExpandedWidth(int v) { setValue("expandedWidth", qBound(420, v, 1280)); }
 
-int SettingsManager::expandedHeight() const { return qBound(240, m_data.value("expandedHeight").toInt(360), 720); }
-void SettingsManager::setExpandedHeight(int v) { setValue("expandedHeight", qBound(240, v, 720)); }
+int SettingsManager::expandedHeight() const { return qBound(260, m_data.value("expandedHeight").toInt(380), 780); }
+void SettingsManager::setExpandedHeight(int v) { setValue("expandedHeight", qBound(260, v, 780)); }
 
 bool SettingsManager::animationsEnabled() const { return m_data.value("animationsEnabled").toBool(true); }
 void SettingsManager::setAnimationsEnabled(bool v) { setValue("animationsEnabled", v); }
@@ -347,7 +507,7 @@ QStringList SettingsManager::collapsedSlotOrder() const
 {
     QStringList order = toStringList(m_data.value("collapsedSlotOrder"));
     static const QStringList all = {
-        QStringLiteral("quota"), QStringLiteral("media"), QStringLiteral("cpu"),
+        QStringLiteral("quota"), QStringLiteral("media"), QStringLiteral("timer"), QStringLiteral("cpu"),
         QStringLiteral("mem"), QStringLiteral("apps"), QStringLiteral("devices"),
         QStringLiteral("files"), QStringLiteral("notices"), QStringLiteral("agenda"),
         QStringLiteral("weather"), QStringLiteral("clock")
@@ -532,5 +692,137 @@ void SettingsManager::saveCustomPosition(int x, int y)
     emit settingUpdated("customPosition");
     emit settingsChanged();
 }
+
+QString SettingsManager::language() const { return m_data.value("language").toString("en"); }
+void SettingsManager::setLanguage(const QString &v) { setValue("language", v == QStringLiteral("fa") ? QStringLiteral("fa") : QStringLiteral("en")); }
+
+bool SettingsManager::persianDigits() const { return m_data.value("persianDigits").toBool(true); }
+void SettingsManager::setPersianDigits(bool v) { setValue("persianDigits", v); }
+
+QString SettingsManager::calendarType() const { return m_data.value("calendarType").toString("solar"); }
+void SettingsManager::setCalendarType(const QString &v) { setValue("calendarType", v); }
+
+QString SettingsManager::weekStartDay() const { return m_data.value("weekStartDay").toString("saturday"); }
+void SettingsManager::setWeekStartDay(const QString &v) { setValue("weekStartDay", v); }
+
+bool SettingsManager::solarDualDate() const { return m_data.value("solarDualDate").toBool(true); }
+void SettingsManager::setSolarDualDate(bool v) { setValue("solarDualDate", v); }
+
+bool SettingsManager::solarFridayRed() const { return m_data.value("solarFridayRed").toBool(true); }
+void SettingsManager::setSolarFridayRed(bool v) { setValue("solarFridayRed", v); }
+
+bool SettingsManager::solarHolidays() const { return m_data.value("solarHolidays").toBool(true); }
+void SettingsManager::setSolarHolidays(bool v) { setValue("solarHolidays", v); }
+
+bool SettingsManager::solarEvents() const { return m_data.value("solarEvents").toBool(true); }
+void SettingsManager::setSolarEvents(bool v) { setValue("solarEvents", v); }
+
+bool SettingsManager::solarNowruz() const { return m_data.value("solarNowruz").toBool(true); }
+void SettingsManager::setSolarNowruz(bool v) { setValue("solarNowruz", v); }
+
+bool SettingsManager::solarNextHoliday() const { return m_data.value("solarNextHoliday").toBool(true); }
+void SettingsManager::setSolarNextHoliday(bool v) { setValue("solarNextHoliday", v); }
+
+bool SettingsManager::solarExtrasEnabled() const { return m_data.value("solarExtrasEnabled").toBool(true); }
+void SettingsManager::setSolarExtrasEnabled(bool v) { setValue("solarExtrasEnabled", v); }
+
+bool SettingsManager::alertVolume() const { return m_data.value("alertVolume").toBool(true); }
+void SettingsManager::setAlertVolume(bool v) { setValue("alertVolume", v); }
+
+bool SettingsManager::alertBrightness() const { return m_data.value("alertBrightness").toBool(true); }
+void SettingsManager::setAlertBrightness(bool v) { setValue("alertBrightness", v); }
+
+bool SettingsManager::alertCharger() const { return m_data.value("alertCharger").toBool(true); }
+void SettingsManager::setAlertCharger(bool v) { setValue("alertCharger", v); }
+
+bool SettingsManager::alertUsb() const { return m_data.value("alertUsb").toBool(true); }
+void SettingsManager::setAlertUsb(bool v) { setValue("alertUsb", v); }
+
+bool SettingsManager::alertHeadset() const { return m_data.value("alertHeadset").toBool(true); }
+void SettingsManager::setAlertHeadset(bool v) { setValue("alertHeadset", v); }
+
+bool SettingsManager::alertCapsLock() const { return m_data.value("alertCapsLock").toBool(true); }
+void SettingsManager::setAlertCapsLock(bool v) { setValue("alertCapsLock", v); }
+
+bool SettingsManager::alertKeyboardLayout() const { return m_data.value("alertKeyboardLayout").toBool(true); }
+void SettingsManager::setAlertKeyboardLayout(bool v) { setValue("alertKeyboardLayout", v); }
+
+bool SettingsManager::alertCopy() const { return m_data.value("alertCopy").toBool(true); }
+void SettingsManager::setAlertCopy(bool v) { setValue("alertCopy", v); }
+
+bool SettingsManager::alertMicMute() const { return m_data.value("alertMicMute").toBool(true); }
+void SettingsManager::setAlertMicMute(bool v) { setValue("alertMicMute", v); }
+
+bool SettingsManager::alertCameraPrivacy() const { return m_data.value("alertCameraPrivacy").toBool(true); }
+void SettingsManager::setAlertCameraPrivacy(bool v) { setValue("alertCameraPrivacy", v); }
+
+bool SettingsManager::alertMicPrivacy() const { return m_data.value("alertMicPrivacy").toBool(true); }
+void SettingsManager::setAlertMicPrivacy(bool v) { setValue("alertMicPrivacy", v); }
+
+bool SettingsManager::alertPlayback() const { return m_data.value("alertPlayback").toBool(true); }
+void SettingsManager::setAlertPlayback(bool v) { setValue("alertPlayback", v); }
+
+int SettingsManager::alertDurationMs() const { return qBound(800, m_data.value("alertDurationMs").toInt(2000), 5000); }
+void SettingsManager::setAlertDurationMs(int v) { setValue("alertDurationMs", qBound(800, v, 5000)); }
+
+bool SettingsManager::skydiveYieldEnabled() const { return m_data.value("skydiveYieldEnabled").toBool(true); }
+void SettingsManager::setSkydiveYieldEnabled(bool v) { setValue("skydiveYieldEnabled", v); }
+
+bool SettingsManager::doNotDisturb() const { return m_data.value("doNotDisturb").toBool(false); }
+void SettingsManager::setDoNotDisturb(bool v) { setValue("doNotDisturb", v); }
+
+bool SettingsManager::keepAwake() const { return m_data.value("keepAwake").toBool(false); }
+void SettingsManager::setKeepAwake(bool v) { setValue("keepAwake", v); }
+
+QStringList SettingsManager::localMusicFolders() const { return toStringList(m_data.value("localMusicFolders")); }
+void SettingsManager::setLocalMusicFolders(const QStringList &v)
+{
+    m_data.insert("localMusicFolders", fromStringList(v));
+    save();
+    emit settingUpdated("localMusicFolders");
+    emit settingsChanged();
+}
+
+bool SettingsManager::localMusicRecursive() const { return m_data.value("localMusicRecursive").toBool(true); }
+void SettingsManager::setLocalMusicRecursive(bool v) { setValue("localMusicRecursive", v); }
+
+bool SettingsManager::localMusicDedupe() const { return m_data.value("localMusicDedupe").toBool(true); }
+void SettingsManager::setLocalMusicDedupe(bool v) { setValue("localMusicDedupe", v); }
+
+bool SettingsManager::localMusicSkipShort() const { return m_data.value("localMusicSkipShort").toBool(false); }
+void SettingsManager::setLocalMusicSkipShort(bool v) { setValue("localMusicSkipShort", v); }
+
+bool SettingsManager::localMusicGapless() const { return m_data.value("localMusicGapless").toBool(true); }
+void SettingsManager::setLocalMusicGapless(bool v) { setValue("localMusicGapless", v); }
+
+int SettingsManager::localMusicCrossfadeSec() const { return qBound(0, m_data.value("localMusicCrossfadeSec").toInt(0), 12); }
+void SettingsManager::setLocalMusicCrossfadeSec(int v) { setValue("localMusicCrossfadeSec", qBound(0, v, 12)); }
+
+bool SettingsManager::localMusicNormalize() const { return m_data.value("localMusicNormalize").toBool(false); }
+void SettingsManager::setLocalMusicNormalize(bool v) { setValue("localMusicNormalize", v); }
+
+bool SettingsManager::localMusicPauseOnUnplug() const { return m_data.value("localMusicPauseOnUnplug").toBool(true); }
+void SettingsManager::setLocalMusicPauseOnUnplug(bool v) { setValue("localMusicPauseOnUnplug", v); }
+
+bool SettingsManager::localMusicPauseOnOtherApp() const { return m_data.value("localMusicPauseOnOtherApp").toBool(true); }
+void SettingsManager::setLocalMusicPauseOnOtherApp(bool v) { setValue("localMusicPauseOnOtherApp", v); }
+
+bool SettingsManager::localMusicSmartShuffle() const { return m_data.value("localMusicSmartShuffle").toBool(true); }
+void SettingsManager::setLocalMusicSmartShuffle(bool v) { setValue("localMusicSmartShuffle", v); }
+
+bool SettingsManager::localMusicResumeState() const { return m_data.value("localMusicResumeState").toBool(true); }
+void SettingsManager::setLocalMusicResumeState(bool v) { setValue("localMusicResumeState", v); }
+
+int SettingsManager::pomodoroFocusMin() const { return qBound(5, m_data.value("pomodoroFocusMin").toInt(25), 90); }
+void SettingsManager::setPomodoroFocusMin(int v) { setValue("pomodoroFocusMin", qBound(5, v, 90)); }
+
+int SettingsManager::pomodoroShortMin() const { return qBound(1, m_data.value("pomodoroShortMin").toInt(5), 30); }
+void SettingsManager::setPomodoroShortMin(int v) { setValue("pomodoroShortMin", qBound(1, v, 30)); }
+
+int SettingsManager::pomodoroLongMin() const { return qBound(5, m_data.value("pomodoroLongMin").toInt(15), 60); }
+void SettingsManager::setPomodoroLongMin(int v) { setValue("pomodoroLongMin", qBound(5, v, 60)); }
+
+bool SettingsManager::pomodoroDnd() const { return m_data.value("pomodoroDnd").toBool(false); }
+void SettingsManager::setPomodoroDnd(bool v) { setValue("pomodoroDnd", v); }
 
 } // namespace Atoll

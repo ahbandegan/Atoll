@@ -131,28 +131,15 @@ void LinuxPlatformWindow::setEdgePlacement(QWindow *window, const QString &edgeP
         return;
     const QRect geom = screen->geometry();
     const QRect avail = screen->availableGeometry();
-    const int w = window->width();
-    const int h = window->height();
 
-    int x = avail.x() + (avail.width() - w) / 2;
-    int y = avail.y();
-    if (edgePlacement == QStringLiteral("Free")) {
-        x = avail.x();
-        y = avail.y();
-    } else if (edgePlacement == QStringLiteral("Bottom")) {
-        x = avail.x() + (avail.width() - w) / 2;
-        y = avail.y() + avail.height() - h;
-    } else if (edgePlacement == QStringLiteral("Taskbar")) {
-        x = geom.x() + (geom.width() - w) / 2;
-        y = geom.y() + geom.height() - h;
-    } else if (edgePlacement == QStringLiteral("Left")) {
-        x = avail.x();
-        y = avail.y() + (avail.height() - h) / 2;
-    } else if (edgePlacement == QStringLiteral("Right")) {
-        x = avail.x() + avail.width() - w;
-        y = avail.y() + (avail.height() - h) / 2;
-    }
-    window->setPosition(x, y);
+    // On X11, keep the transparent click-through overlay canvas matched to the full workarea
+    // (or full screen geometry for Taskbar) so Left/Right/Bottom/Top/Free island coordinates
+    // never suffer from pre-show 10x10 window size races or WM edge clamping!
+    const QRect targetRect = (edgePlacement == QStringLiteral("Taskbar")) ? geom : avail;
+    if (window->geometry() != targetRect)
+        window->setGeometry(targetRect);
+    if (isX11())
+        applyX11WindowHints(window);
 }
 
 void LinuxPlatformWindow::setClickThrough(QWindow *window, bool enabled)

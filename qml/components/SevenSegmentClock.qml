@@ -38,8 +38,15 @@ Canvas {
         const gap = 3.2
         let x = 2
 
+        function normalizeDigit(ch) {
+            const code = ch.charCodeAt(0)
+            if (code >= 0x06F0 && code <= 0x06F9) return String(code - 0x06F0) // Persian ۰-۹
+            if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660) // Arabic ٠-٩
+            return ch
+        }
+
         for (let i = 0; i < chars.length; i++) {
-            const ch = chars[i]
+            const ch = normalizeDigit(chars[i])
             if (ch === ":") {
                 ctx.fillStyle = root.digitColor
                 ctx.beginPath()

@@ -1,81 +1,82 @@
-# Atoll — Cross-Platform Dynamic Island & Desktop HUD
+<div align="center">
 
+<a href="README.md"><img src="https://img.shields.io/badge/English-0A84FF?style=for-the-badge" alt="English"></a>
+<a href="README.fa.md"><img src="https://img.shields.io/badge/%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-393955?style=for-the-badge" alt="فارسی"></a>
+
+# Atoll v1.0.0 — Bilingual Cross-Platform Dynamic Island & Desktop HUD
+
+[![Version](https://img.shields.io/badge/Version-1.0.0-CBA6F7.svg)](CMakeLists.txt)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](CMakeLists.txt)
 [![Qt 6](https://img.shields.io/badge/Qt-6%20%2F%20QML-41CD52.svg)](CMakeLists.txt)
 [![Platform](https://img.shields.io/badge/Platform-Linux%20(X11%20%2F%20Wayland)%20%7C%20Windows-89B4FA.svg)](#installation)
 
-**Atoll** is a native, lightweight, high-performance **Dynamic Island & Desktop HUD** written in **C++20** and **Qt 6 / QML** for **Linux (X11 & Wayland)** and **Windows 10/11**, inspired by and faithfully modeled on [BrimDeck](https://github.com/MoFeng2223/BrimDeck).
+</div>
 
-Built for ultra-low idle CPU (~0% idle) and RAM usage with hardware-accelerated spring animations, Atoll stays out of your way until you hover, click, drag files onto it, or summon it with `Alt+Space`.
-
----
-
-## Features
-
-### Dynamic Island Shell & Customization
-- **3 Collapsed Styles:** `Notch` (concave top-edge silhouette), `Capsule` (floating pill), and `Indicator` (minimal progress bar).
-- **Flexible Placement & Free Drag:** Dock to `Top`, `Bottom`, `Taskbar`, **Vertical `Left` / `Right` side dock**, or **drag freely anywhere on the screen** (from either the collapsed pill or the expanded panel header) with smart on-screen expansion bounds.
-- **Customizable & Reorderable Island Bar:** Individually toggle and reorder every collapsed widget (`AI Quota`, `Media`, `CPU`, `RAM`, `Open Apps`, `Devices`, `Files`, `Notices`, `Agenda`, `Weather`, `Clock`), adjust bar height, auto/manual width, hover & auto-collapse delays.
-- **Theming & Visuals:** **Catppuccin Mocha** default dark theme + `Dark`, `Light`, `One Dark Pro`, `GitHub Dark`, `GitHub Light`, `Dracula`, `Night Owl`, custom JSON theme loading, **custom accent color picker**, opacity, corner radius (`8–28px`), border thickness (`0–2.5px`), UI scale (`85–125%`), and custom font family.
-- **Display & System Integration:** Automatic launch at startup across all platforms (Linux XDG autostart via `/etc/xdg/autostart` + `~/.config/autostart` with native AppImage `$APPIMAGE` support and XDG `Hidden=true` override, plus Windows installer & registry autostart synced on first run), OLED pixel-shift (`1px / 2min`), fullscreen auto-hide, mouse pass-through (`Ctrl+Alt+P`), global shortcuts (`Alt+Space`), and resource profiles (`Saver`, `Balanced`, `Smooth`).
-
-### 8 Built-in Modules
-1. **AI Usage:** Up to 7 simultaneous tool columns (`Claude`, `Codex`, `Grok Build`, `Antigravity`, `OpenCode`, `DeepSeek`, `OpenRouter`), read-only local session & token/cost breakdown, nested concentric quota rings, and 70% / 90% collapsed alerts.
-2. **Music & Synced Lyrics:** Linux **MPRIS2** + automatic **PipeWire / PulseAudio** fallback for local players without MPRIS (such as `mpv` or `ffplay`, complete with pure-C++ ID3v2 album art extraction), Windows **SMTC**, multi-player switching & pinning, cover glow backdrops, animated equalizer, and `.lrc` / LRCLIB synced lyrics.
-3. **System Monitor, Open Apps & Task Kill:** Real-time CPU overall + per-core bars / dot matrix, GPU & VRAM switching, RAM, network up/down sparklines, drive R/W & space, power/battery & `hwmon` temps, plus an **Open Apps switcher** (1-click focus/bring-to-front across desktops, graceful window close), **Task Kill** (`End / SIGTERM` & `Force / SIGKILL`), and a filter / quick-launch command bar.
-4. **Device Batteries:** Read-only wireless peripheral battery tracking via UPower, BlueZ `Battery1`, `hidraw` (Apple Magic input report `0x90`), and Windows XInput with warn/critical thresholds and optional drain/charge time estimates.
-5. **Clipboard & File Drop Shelf:** Local-only clipboard history (text, links, code, color swatches, images) with retention rules, favorites, app exclusion list, and a path-only **File Drop Shelf** supporting drag onto the island, drag-out, copy, and open.
-6. **Notices, Mail & AI Agent Hooks:** Native OS notification listener (D-Bus / WinRT), 1-click OTP verification code copy, optional read-only IMAP-over-TLS mail checker, and an **AI Agent Hook Listener** (`atoll hook claude`, `atoll hook codex`, `atoll agent report`) with interactive **Approve / Deny / Answer** actions on the island.
-7. **Planner:** Local SQLite 6-week calendar, timed & repeating events with island reminders, dated & Anytime to-dos, daily notes, and `.ics` export.
-8. **Weather:** Open-Meteo default (no API key required: current conditions, 2-hour precipitation bars, hourly forecast curve, 7-day forecast, AQI, multi-city search) plus optional QWeather API adapter.
+**Atoll 1.0.0** is a native, ultra-lightweight, **bilingual (English & Persian / فارسی)** **Dynamic Island & Desktop HUD** written in **C++20** and **Qt 6 / QML** for **Linux (X11 & Wayland)** and **Windows 10/11**. Inspired by [BrimDeck](https://github.com/MoFeng2223/BrimDeck) and faithfully incorporating the full feature set of [Orbit](https://github.com/hamedsh82/Orbit) — plus exclusive productivity & focus tools!
 
 ---
 
-## Installation
+## Highlights in v1.0.0
 
-### Arch Linux (AUR)
-Install directly from the **[AUR](https://aur.archlinux.org/packages/atoll)**:
-```bash
-yay -S atoll
-# or
-paru -S atoll
-```
+### Full Bilingual Interface (English & Persian / فارسی)
+- **Instant Hot-Switch (`EN / فا`)** right from the expanded header bar, system tray, or Settings — no restart required.
+- **Native RTL Layout Mirroring** in Persian mode, optional **Persian numerals (`۰-۹`)**, and bundled **Estedad Medium** typography for crisp Persian text across the calendar, notes, to-dos, and lyrics.
 
-Or build directly from [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD):
-```bash
-cd packaging/arch
-makepkg -si
-```
+### Solar Hijri Calendar & Iranian Planner *(Orbit Parity)*
+- Native **Solar Hijri (Shamsi)** & **Gregorian** 6-week planner with configurable **Saturday-first**, Monday-first, or Sunday-first weeks.
+- **Iranian Civil Calendar**: Friday coral/red highlights, official Iranian national & lunar holidays (1405–1406 SH), 50+ cultural & historical occasions (Yalda, Mehregan, Ferdowsi, Hafez, Teachers' Day, Engineers' Day, etc.).
+- Color-coded day chips: **Gregorian Dual Date**, **Official Holiday**, **Cultural Occasion**, **Nowruz Countdown**, and **Next Holiday Countdown** (skipping Thu/Fri).
+- Events with island reminders, dated & Anytime to-dos with auto-scroll, RTL Estedad daily notes, and `.ics` export.
 
-### Debian / Ubuntu (`.deb`)
-Download **`atoll_0.2.0_amd64.deb`** from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page and install with `apt`:
-```bash
-sudo apt install ./atoll_0.2.0_amd64.deb
-```
+### Built-in Local Music Player, Library, Carousel & Recap *(Orbit Parity)*
+- **Native Qt 6 Multimedia Local Player**: Add multiple music folders, automatic recursive scan, file-system watcher, deduplication, and SQLite library caching with pure-C++ ID3v2 & FLAC metadata/cover-art extraction.
+- **Now Playing**: Horizontal **Album Cover Carousel** (click any cover to play the album), scrollable **Playback Queue Ribbon**, **Favorites (Heart)**, **Smart Shuffle**, **Repeat (Off/List/Track)**, **Crossfade (0–12s)**, **Gapless playback**, **Volume Normalization**, auto-pause on headphone unplug or external playback, and resume state across restarts.
+- **Library Browser**: Browse by `Songs`, `Albums`, `Artists`, `Folders`, `Favorites`, `Playlists`, **Smart Mixes** (`Most Played`, `Recently Added`, `Unplayed Gems`, `Favorites Mix`), Persian-normalized search (`ي/ی`, `ك/ک`), and **Solar Recap** local listening statistics.
+- **Smooth Auto-Scrolling Synced Lyrics**: Reads sidecar UTF-8 `.lrc`, embedded tags, or LRCLIB with edge fades, RTL Persian typography, click-to-seek lines, and `±0.1s` sync offset.
+- **Sleep Timer & Audio Output Switcher**: Timed sleep presets (5–90m) + `End of Track / Album / Queue` with gentle fade-out, and 1-click **Audio Output** switching (updates PipeWire/PulseAudio default sink on Linux & active device on Windows).
+- Still supports native **MPD (`rmpc` / `ncmpcpp`)** live queue, cover art & transport, external **MPRIS2 / PipeWire** (Linux), and **SMTC** (Windows) players seamlessly!
 
-### Linux (Universal AppImage)
-Download **`Atoll-0.2.0-x86_64.AppImage`** from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page, make it executable, and run it:
-```bash
-chmod +x Atoll-0.2.0-x86_64.AppImage
-./Atoll-0.2.0-x86_64.AppImage
-```
+### Solar Extras: Live System Alerts, Privacy Dots & Overlap Yield *(Orbit Parity)*
+- **Live Island OSD Alerts** (each toggleable + configurable duration + **13 built-in Preview samples** in Settings):
+  - Volume & Mute bar, Screen Brightness bar, Charger / AC plug-in & battery %, USB drive arrival with free space, Headset connection, Caps Lock, Keyboard Language (`EN` / `FA`), Copy confirmation (works even when clipboard history is off), Mic mute, and Playback toasts.
+- **Camera & Microphone Privacy Dots**: Brief alert followed by a persistent pulsing dot on the island — **Green** for Camera (priority when both active), **Red** for Microphone. Strictly read-only, never captures audio or video.
+- **Skydive Overlap Yield**: Automatically hides/yields the collapsed island when an overlapping floating overlay capsule occupies its edge, and restores smoothly when closed.
 
-### Windows 10 / 11
-Download **`Atoll-v0.2.0-windows-x64-Setup.exe`** (installer with automatic Windows startup enabled by default) or `Atoll-v0.2.0-windows-x64.zip` (portable) from the [GitHub Releases](https://github.com/ahbandegan/Atoll/releases) page (built automatically via GitHub Actions).
+### Exclusive Atoll 1.0.0 Bonus Features
+1. **Focus & Pomodoro Studio + Procedural Ambient Soundscape (`Focus & Tools` page)**:
+   - Built-in **Pomodoro** (Focus / Short Break / Long Break, session counter, auto-DND during focus), **Countdown Timer**, and **Stopwatch with Laps** — all showing a live ticking pill on the collapsed island!
+   - **100% Pure-C++ Ambient Sound Generator** (zero audio assets needed): **Rain**, **Brown Noise**, **Wind**, and **Warm Lo-Fi Drone** with live volume slider.
+2. **Smart Quick Tools Suite**:
+   - **Live Math Calculator & Unit Converter** (`(125 * 4) / 2`, `100 km to mi`, `24 c to f`, `32 px to rem`, `2 gb to mb`) with 1-click copy.
+   - **Jalali ↔ Gregorian Date Converter** (`1405/10/02` ↔ `2026-12-23`) with weekday & Iranian occasion lookup.
+   - **Persian ↔ English Keyboard Layout Fixer** (`sghl` → `سلام`, `اثممخ` → `hello`) for instantly fixing mistyped layout text!
+3. **Quick Control Header Strip**: 1-click **Language (`EN / فا`)**, **Do Not Disturb (DND)**, and **Caffeine / Keep Screen Awake** (`ScreenSaver.Inhibit` on Linux, `SetThreadExecutionState` on Windows).
+4. **1-Click Island Presets, Settings Backup & Update Checker**: Switch instantly between `Minimal`, `Iranian Solar`, `Music Studio`, and `Productivity` presets, export JSON settings backup, and check GitHub Releases for updates.
+5. **Built-in Google Translate Studio (`Translate` page)**:
+   - Live debounced translation (`Ctrl+Enter` for instant trigger) across 20 languages, **Auto Detect**, **Smart `FA⇄EN` auto-flip**, IPA pronunciation & transliteration, clickable dictionary alternatives, paste-and-translate, 1-click copy, and persistent history.
+
+### Plus All Core Desktop HUD Modules
+- **AI Usage**: Up to 7 columns (`Claude`, `Codex`, `Grok Build`, `Antigravity`, `OpenCode`, `DeepSeek`, `OpenRouter`), nested concentric quota rings, token/cost breakdown, 70%/90% alerts.
+- **System Monitor, Open Apps & Task Kill**: CPU per-core bars/matrix, GPU & VRAM, RAM, network sparklines, drives, temps, 1-click window switcher & process terminator.
+- **Device Batteries**: UPower, BlueZ `Battery1`, read-only HID & XInput peripheral batteries.
+- **Clipboard & File Drop Shelf**: Local clipboard history + path-only drag-and-drop file shelf.
+- **Notices, Mail & AI Agent Hooks**: Native OS notification listener, 1-click OTP copy, IMAP-over-TLS mail checker, and interactive Claude Code / Codex agent hook approvals.
+- **Weather**: Open-Meteo (no key needed) + optional QWeather, hourly spline curve, 2h rain bars, 7-day forecast, AQI.
 
 ---
 
 ## Building from Source
 
 ### Linux (Arch / Fedora / Ubuntu / Debian)
-**Required:** `cmake >= 3.24`, `ninja`, C++20 compiler (`g++` or `clang++`), Qt 6 (`Core`, `Gui`, `Quick`, `QuickControls2`, `QuickLayouts`, `Network`, `Svg`, `Concurrent`, `Sql`, `Widgets`, `DBus`).
+**Required:** `cmake >= 3.24`, `ninja`, C++20 compiler, Qt 6 (`Core`, `Gui`, `Quick`, `QuickControls2`, `QuickLayouts`, `Network`, `Concurrent`, `Sql`, `Widgets`, `DBus`, optional `Multimedia`).
 
-**Optional (auto-detected by CMake):**
-- `layer-shell-qt` (`LayerShellQt`) for native Wayland overlay anchoring (`zwlr_layer_shell_v1`)
-- `libx11` & `libxfixes` for X11 pass-through input shaping, window switching, fullscreen detection, and global shortcuts
-- `openssl` for AES-256-GCM local secret vault encryption
-- `libpulse` (`pactl`) for PipeWire/PulseAudio non-MPRIS media detection
+**Arch Linux (AUR):**
+```bash
+yay -S atoll
+# or build locally from this repo:
+./packaging/arch/update-aur.sh --local && sudo pacman -U dist/atoll-*.pkg.tar.zst
+```
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -93,29 +94,6 @@ cmake --build build --parallel
 
 ---
 
-## Keyboard Shortcuts & CLI Hooks
-
-| Shortcut / Command | Action |
-|---|---|
-| `Alt+Space` | Toggle expanded panel with keyboard focus |
-| `Ctrl+Alt+P` | Toggle mouse pass-through |
-| `Esc` | Collapse panel |
-| `Tab` / `Shift+Tab` / `Alt+Left` / `Alt+Right` | Switch pages |
-| `atoll hook claude` | Claude Code hook bridge (for `~/.claude/settings.json`) |
-| `atoll hook codex` | Codex hook bridge (for `~/.codex/hooks.json`) |
-| `atoll agent report --tool ... --session ... --state working --title ...` | Custom agent status reporter |
-
----
-
-## Privacy & Security
-- **100% Local-First:** Clipboard history, file paths, planner notes, and AI session metrics stay on your machine.
-- **Encrypted Secrets:** API keys and mail credentials are stored via the local AES-256-GCM / OS keychain vault (`SecurityVault`) and never written in plaintext.
-- **Read-Only Hardware & Sessions:** Peripheral battery readers and local AI session parsers are strictly read-only and never modify device state.
-
----
-
 ## License & Attribution
 
-Atoll is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE).
-
-For full attribution of architectures, protocols, and designs adapted from **BrimDeck** (Apache License 2.0) and its credited upstream projects (`ftop`, `bilibili-margin`, and peripheral battery specs), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Atoll is licensed under **GPL-3.0-or-later** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full credits to **BrimDeck**, **Orbit**, **Estedad Font**, **ftop**, and upstream contributors.

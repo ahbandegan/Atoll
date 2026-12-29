@@ -33,6 +33,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QVariantList availableThemes READ availableThemes NOTIFY availableThemesChanged)
     Q_PROPERTY(bool isDark READ isDark NOTIFY themeChanged)
     Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY themeChanged)
+    Q_PROPERTY(QString persianFontFamily READ persianFontFamily CONSTANT)
     Q_PROPERTY(double backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY themeChanged)
 
     // Core surface & text tokens
@@ -83,6 +84,7 @@ public:
     bool isDark() const;
 
     QString fontFamily() const;
+    QString persianFontFamily() const;
     void setFontFamily(const QString &family);
     double backgroundOpacity() const;
     void setBackgroundOpacity(double opacity);

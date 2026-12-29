@@ -15,6 +15,7 @@ struct MediaTrackInfo {
     QString album;
     QString artUrl;
     QString localFilePath;
+    QString qualityText;
     bool playing = false;
     bool canSeek = false;
     double positionSec = 0.0;
@@ -22,6 +23,9 @@ struct MediaTrackInfo {
     double volume = 1.0;
     bool shuffle = false;
     QString loopStatus = QStringLiteral("None"); // None | Track | Playlist
+    QVariantList queueItems;
+    int queueCursor = -1;
+    int queueTotalCount = 0;
 };
 
 class IMediaProvider : public QObject {
@@ -39,6 +43,11 @@ public:
     virtual void setVolume(const QString &playerId, double volume) = 0;
     virtual void toggleShuffle(const QString &playerId) = 0;
     virtual void cycleLoopStatus(const QString &playerId) = 0;
+    virtual void playQueueIndex(const QString &playerId, int index)
+    {
+        Q_UNUSED(playerId)
+        Q_UNUSED(index)
+    }
 
 signals:
     void playersUpdated();

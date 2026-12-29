@@ -2,11 +2,11 @@
 Type=Application
 Name=Atoll
 GenericName=Dynamic Island & Desktop HUD
-Comment=Native cross-platform Dynamic Island & top-of-screen HUD built with C++20 and Qt 6
+Comment=Native bilingual (EN/FA) Dynamic Island & Desktop HUD with Music, Planner, and Translate
 Exec=atoll
 Icon=atoll
 Terminal=false
 Categories=Utility;System;Monitor;
-Keywords=hud;notch;island;monitor;media;clipboard;weather;
+Keywords=hud;notch;island;monitor;media;mpd;clipboard;weather;translate;pomodoro;
 StartupNotify=false
 X-GNOME-Autostart-enabled=true

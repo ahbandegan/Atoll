@@ -1,34 +1,38 @@
 # Maintainer: Amirhesam Bandegan <amirhesambnd1387@gmail.com>
 pkgname=atoll
-pkgver=0.2.0
+pkgver=1.0.0
 pkgrel=1
-pkgdesc="Native cross-platform Dynamic Island & Desktop HUD built with C++20 and Qt 6/QML"
+pkgdesc="Native bilingual (EN/FA) Dynamic Island & Desktop HUD with MPD/Local Music, Solar Hijri planner, and Google Translate"
 arch=('x86_64')
 url="https://github.com/ahbandegan/Atoll"
 license=('GPL-3.0-or-later')
 depends=(
-    'gcc-libs'
     'glibc'
     'hicolor-icon-theme'
+    'layer-shell-qt'
+    'libgcc'
+    'libstdc++'
     'libx11'
     'libxfixes'
     'openssl'
     'qt6-base'
     'qt6-declarative'
-    'qt6-svg'
+    'qt6-multimedia'
 )
 makedepends=(
     'cmake'
-    'layer-shell-qt'
     'ninja'
     'pkgconf'
 )
 optdepends=(
-    'layer-shell-qt: native Wayland overlay anchoring via zwlr_layer_shell_v1'
+    'qt6-wayland: native Wayland session rendering'
+    'mpd: native Music Player Daemon live queue and playback control'
     'libpulse: PipeWire/PulseAudio fallback for non-MPRIS media players (mpv, ffplay)'
     'upower: wireless peripheral battery monitoring'
     'bluez: Bluetooth device battery reporting'
 )
+backup=('etc/xdg/autostart/atoll.desktop')
+options=('!debug')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('f22a2040b44f73d424fce5d55d8d050331c78ca44ffec32822334e733d285489')
 
@@ -36,7 +40,7 @@ build() {
     cmake -B "${srcdir}/build" -S "${srcdir}/Atoll-${pkgver}" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
-        -Wno-dev
+        -DATOLL_BUILD_TESTS=OFF
     cmake --build "${srcdir}/build"
 }
 

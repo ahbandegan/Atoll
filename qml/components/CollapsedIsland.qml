@@ -8,7 +8,14 @@ Item {
     property bool alertActive: appController.alertActive
     readonly property bool isVertical: settings.edgePlacement === "Left" || settings.edgePlacement === "Right"
 
+    function dg(val) {
+        void(i18n.isPersian); void(i18n.persianDigits)
+        return i18n.digits(val)
+    }
+
     function slotEnabled(slotId) {
+        if (slotId === "clock")
+            return settings.showClock && settings.collapsedSlots.indexOf("clock") !== -1
         if (slotId === "cpu" || slotId === "mem") {
             return settings.collapsedSlots.indexOf(slotId) !== -1
                 || settings.collapsedSlots.indexOf("monitor") !== -1
@@ -22,6 +29,8 @@ Item {
             return typeof aiUsageModule !== "undefined" && aiUsageModule && aiUsageModule.collapsedRings.length > 0
         case "media":
             return typeof mediaModule !== "undefined" && mediaModule && mediaModule.hasActivePlayer
+        case "timer":
+            return typeof focusToolsModule !== "undefined" && focusToolsModule && focusToolsModule.hasActiveClock
         case "cpu":
         case "mem":
             return typeof monitorModule !== "undefined" && monitorModule
@@ -46,19 +55,19 @@ Item {
     }
 
     readonly property var activeOrderedSlots: {
-        // Trigger re-evaluation when reactive sources change
         const _order = settings.collapsedSlotOrder
         const _enabled = settings.collapsedSlots
         const _clock = settings.showClock
         const _q = (typeof aiUsageModule !== "undefined" && aiUsageModule) ? aiUsageModule.collapsedRings.length : 0
         const _m = (typeof mediaModule !== "undefined" && mediaModule) ? mediaModule.hasActivePlayer : false
+        const _t = (typeof focusToolsModule !== "undefined" && focusToolsModule) ? focusToolsModule.hasActiveClock : false
         const _a = (typeof monitorModule !== "undefined" && monitorModule) ? monitorModule.openWindowCount : 0
         const _d = (typeof devicesModule !== "undefined" && devicesModule) ? devicesModule.collapsedDevices.length : 0
         const _f = (typeof clipboardModule !== "undefined" && clipboardModule) ? clipboardModule.fileCount : 0
         const _n = (typeof noticesModule !== "undefined" && noticesModule) ? (noticesModule.activeAgentCount + noticesModule.unreadCount) : 0
         const _p = (typeof plannerModule !== "undefined" && plannerModule) ? plannerModule.collapsedSummary.length : 0
         const _w = (typeof weatherModule !== "undefined" && weatherModule) ? weatherModule.hasData : false
-        void(_clock); void(_q); void(_m); void(_a); void(_d); void(_f); void(_n); void(_p); void(_w); void(_enabled)
+        void(_clock); void(_q); void(_m); void(_t); void(_a); void(_d); void(_f); void(_n); void(_p); void(_w); void(_enabled)
 
         let out = []
         for (let i = 0; i < _order.length; ++i) {
@@ -66,51 +75,53 @@ Item {
             if (slotEnabled(id) && slotHasContent(id))
                 out.push(id)
         }
+        // Fallback when user disabled or emptied every slot so the pill never renders blank
+        if (out.length === 0 && _clock)
+            out.push("clock")
         return out
     }
 
     readonly property int contentDesiredWidth: {
         if (alertActive)
-            return Math.max(300, Math.min(540, alertRow.implicitWidth + 36))
+            return Math.max(260, Math.min(540, alertRow.implicitWidth + 34))
         if (isVertical) {
             if (styleMode === "Indicator")
-                return 8
-            return Math.max(46, Math.min(68, settings.collapsedHeight + 16))
+                return 6
+            return Math.max(44, Math.min(64, settings.collapsedHeight + 12))
         }
         if (styleMode === "Indicator")
-            return 128
+            return 132
         if (!settings.autoWidth)
             return settings.collapsedWidth
-        return Math.max(150, Math.min(680, horizRow.implicitWidth + 34))
+        const dotExtra = appController.privacyDot > 0 ? 16 : 0
+        return Math.max(128, Math.min(760, horizRow.implicitWidth + 36 + dotExtra))
     }
 
     readonly property int contentDesiredHeight: {
         if (alertActive)
-            return Math.max(42, settings.collapsedHeight + 6)
+            return Math.max(40, settings.collapsedHeight + 6)
         if (isVertical) {
             if (styleMode === "Indicator")
-                return 128
+                return 132
             if (!settings.autoWidth)
-                return Math.max(120, Math.min(520, settings.collapsedWidth))
-            return Math.max(110, Math.min(520, vertCol.implicitHeight + 28))
+                return Math.max(96, Math.min(560, settings.collapsedWidth))
+            return Math.max(84, Math.min(560, vertCol.implicitHeight + 24))
         }
         if (styleMode === "Indicator")
-            return 8
+            return 6
         return styleMode === "Notch" ? settings.collapsedHeight : (settings.collapsedHeight + 2)
     }
 
-    // Legacy alias kept for compatibility
     readonly property int targetHeight: contentDesiredHeight
 
     implicitWidth: contentDesiredWidth
     implicitHeight: contentDesiredHeight
 
-    // 1. Minimalist Indicator Mode (Horizontal on Top/Bottom, Vertical on Left/Right)
+    // 1. Minimalist Indicator Mode
     Item {
         anchors.fill: parent
         visible: root.styleMode === "Indicator" && !root.alertActive
 
-        // Horizontal bar
         Rectangle {
             visible: !root.isVertical
             anchors.centerIn: parent
@@ -128,7 +139,6 @@ Item {
             }
         }
 
-        // Vertical bar (Left / Right edges)
         Rectangle {
             visible: root.isVertical
             anchors.centerIn: parent
@@ -148,64 +158,86 @@ Item {
         }
     }
 
-    // 2A. HORIZONTAL Collapsed Island (Top / Bottom / Taskbar) — dynamically ordered!
-    RowLayout {
-        id: horizRow
-        anchors.centerIn: parent
-        spacing: 10
+    // 2A. HORIZONTAL Collapsed Island (clipped cleanly to respect fixed width)
+    Item {
+        anchors.fill: parent
+        anchors.leftMargin: root.styleMode === "Capsule" ? 14 : 11
+        anchors.rightMargin: (root.styleMode === "Capsule" ? 14 : 11) + (appController.privacyDot > 0 ? 12 : 0)
+        clip: true
         visible: !root.isVertical && (root.styleMode !== "Indicator") && !root.alertActive
 
-        Repeater {
-            model: root.activeOrderedSlots
-            delegate: Loader {
-                readonly property string slotId: modelData
-                Layout.alignment: Qt.AlignVCenter
-                sourceComponent: {
-                    switch (slotId) {
-                    case "quota":   return hQuotaComp
-                    case "media":   return hMediaComp
-                    case "cpu":     return hCpuComp
-                    case "mem":     return hMemComp
-                    case "apps":    return hAppsComp
-                    case "devices": return hDevicesComp
-                    case "files":   return hFilesComp
-                    case "notices": return hNoticesComp
-                    case "agenda":  return hAgendaComp
-                    case "weather": return hWeatherComp
-                    case "clock":   return hClockComp
-                    default:        return null
+        RowLayout {
+            id: horizRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            Repeater {
+                model: root.activeOrderedSlots
+                delegate: Loader {
+                    readonly property string slotId: modelData
+                    Layout.alignment: Qt.AlignVCenter
+                    sourceComponent: {
+                        switch (slotId) {
+                        case "quota":   return hQuotaComp
+                        case "media":   return hMediaComp
+                        case "timer":   return hTimerComp
+                        case "cpu":     return hCpuComp
+                        case "mem":     return hMemComp
+                        case "apps":    return hAppsComp
+                        case "devices": return hDevicesComp
+                        case "files":   return hFilesComp
+                        case "notices": return hNoticesComp
+                        case "agenda":  return hAgendaComp
+                        case "weather": return hWeatherComp
+                        case "clock":   return hClockComp
+                        default:        return null
+                        }
                     }
                 }
             }
         }
     }
 
-    // 2B. VERTICAL Collapsed Island (Left / Right edges) — sleek stacked dock!
-    ColumnLayout {
-        id: vertCol
-        anchors.centerIn: parent
-        spacing: 10
+    // 2B. VERTICAL Collapsed Island (clipped and scrollable if slots overflow height)
+    Flickable {
+        id: vertFlick
+        anchors.fill: parent
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        contentWidth: width
+        contentHeight: Math.max(height, vertCol.implicitHeight)
+        clip: true
+        interactive: vertCol.implicitHeight > height
+        boundsBehavior: Flickable.StopAtBounds
         visible: root.isVertical && (root.styleMode !== "Indicator") && !root.alertActive
 
-        Repeater {
-            model: root.activeOrderedSlots
-            delegate: Loader {
-                readonly property string slotId: modelData
-                Layout.alignment: Qt.AlignHCenter
-                sourceComponent: {
-                    switch (slotId) {
-                    case "quota":   return vQuotaComp
-                    case "media":   return vMediaComp
-                    case "cpu":     return vCpuComp
-                    case "mem":     return vMemComp
-                    case "apps":    return vAppsComp
-                    case "devices": return vDevicesComp
-                    case "files":   return vFilesComp
-                    case "notices": return vNoticesComp
-                    case "agenda":  return vAgendaComp
-                    case "weather": return vWeatherComp
-                    case "clock":   return vClockComp
-                    default:        return null
+        ColumnLayout {
+            id: vertCol
+            width: vertFlick.width
+            y: vertCol.implicitHeight < vertFlick.height ? Math.round((vertFlick.height - vertCol.implicitHeight) / 2) : 0
+            spacing: 9
+
+            Repeater {
+                model: root.activeOrderedSlots
+                delegate: Loader {
+                    readonly property string slotId: modelData
+                    Layout.alignment: Qt.AlignHCenter
+                    sourceComponent: {
+                        switch (slotId) {
+                        case "quota":   return vQuotaComp
+                        case "media":   return vMediaComp
+                        case "timer":   return vTimerComp
+                        case "cpu":     return vCpuComp
+                        case "mem":     return vMemComp
+                        case "apps":    return vAppsComp
+                        case "devices": return vDevicesComp
+                        case "files":   return vFilesComp
+                        case "notices": return vNoticesComp
+                        case "agenda":  return vAgendaComp
+                        case "weather": return vWeatherComp
+                        case "clock":   return vClockComp
+                        default:        return null
+                        }
                     }
                 }
             }
@@ -216,7 +248,7 @@ Item {
     Component {
         id: hQuotaComp
         Row {
-            spacing: 6
+            spacing: 5
             Repeater {
                 model: (typeof aiUsageModule !== "undefined" && aiUsageModule) ? aiUsageModule.collapsedRings : []
                 delegate: ConcentricRing {
@@ -228,7 +260,6 @@ Item {
                     middleColor: modelData.middleColor || theme.success
                     innerColor: modelData.innerColor || theme.working
                     strokeWidth: settings.nestedQuotaRings ? 2.2 : 2.6
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: appController.openPage("ai", false) }
                 }
             }
         }
@@ -236,45 +267,80 @@ Item {
 
     Component {
         id: hMediaComp
-        Row {
-            spacing: 7
-            Rectangle {
-                width: 22; height: 22; radius: 6; color: theme.fill; border.width: 1; border.color: theme.outline; clip: true
-                anchors.verticalCenter: parent.verticalCenter
-                Image {
-                    anchors.fill: parent
-                    source: (typeof mediaModule !== "undefined" && mediaModule) ? mediaModule.artUrl : ""
-                    fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready
-                }
-                AtollIcon {
-                    anchors.centerIn: parent; width: 11; height: 11; name: "media"; color: theme.accent
-                    visible: !(typeof mediaModule !== "undefined" && mediaModule && mediaModule.artUrl.length > 0)
-                }
-            }
+        Rectangle {
+            implicitWidth: mInner.implicitWidth + 14
+            implicitHeight: 24
+            width: implicitWidth
+            height: implicitHeight
+            radius: 12
+            color: Qt.rgba(1, 1, 1, theme.isDark ? 0.045 : 0.06)
+            border.width: 1
+            border.color: theme.hairline
+
             Row {
-                spacing: 2.2; height: 14; anchors.verticalCenter: parent.verticalCenter
-                Repeater {
-                    model: 5
-                    Rectangle {
-                        width: 2.4; radius: 1.2; anchors.verticalCenter: parent.verticalCenter
-                        color: (typeof mediaModule !== "undefined" && mediaModule && mediaModule.coverAccentColor.valid)
-                               ? mediaModule.coverAccentColor : theme.equalizerColor
-                        height: {
-                            if (typeof mediaModule === "undefined" || !mediaModule || !mediaModule.playing) return 3.5
-                            const bars = mediaModule.equalizerBars
-                            return (bars && bars.length > index) ? Math.max(4, Math.round(bars[index] * 14)) : (5 + (index % 3) * 3)
-                        }
-                        Behavior on height { enabled: settings.animationsEnabled; NumberAnimation { duration: 90 } }
+                id: mInner
+                anchors.centerIn: parent
+                spacing: 6
+
+                Rectangle {
+                    width: 18; height: 18; radius: 6
+                    color: theme.fill; border.width: 1; border.color: theme.outline
+                    anchors.verticalCenter: parent.verticalCenter
+                    RoundedCover {
+                        id: miniCover
+                        anchors.fill: parent
+                        radius: 5
+                        source: (typeof mediaModule !== "undefined" && mediaModule) ? mediaModule.artUrl : ""
+                    }
+                    AtollIcon {
+                        anchors.centerIn: parent; width: 10; height: 10; name: "media"; color: theme.accent
+                        visible: miniCover.status !== Image.Ready
                     }
                 }
+                Row {
+                    spacing: 2; height: 13; anchors.verticalCenter: parent.verticalCenter
+                    Repeater {
+                        model: 5
+                        Rectangle {
+                            width: 2.3; radius: 1.15; anchors.verticalCenter: parent.verticalCenter
+                            color: theme.equalizerColor
+                            height: {
+                                if (typeof mediaModule === "undefined" || !mediaModule || !mediaModule.playing) return 3.5
+                                const bars = mediaModule.equalizerBars
+                                return (bars && bars.length > index) ? Math.max(3.5, Math.round(bars[index] * 13)) : (5 + (index % 3) * 2)
+                            }
+                            Behavior on height { enabled: settings.animationsEnabled; NumberAnimation { duration: 90 } }
+                        }
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (typeof mediaModule !== "undefined" && mediaModule) ? mediaModule.collapsedText : ""
+                    color: theme.textPrimary; font.pixelSize: 12; font.weight: Font.Medium
+                    font.family: theme.persianFontFamily
+                    elide: Text.ElideRight; maximumLineCount: 1; width: Math.min(implicitWidth, 136)
+                    visible: text.length > 0
+                }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: (typeof mediaModule !== "undefined" && mediaModule)
-                      ? (mediaModule.currentLyric.length > 0 ? mediaModule.currentLyric : mediaModule.title) : ""
-                color: theme.textPrimary; font.pixelSize: 12; font.family: theme.fontFamily
-                elide: Text.ElideRight; maximumLineCount: 1; width: Math.min(implicitWidth, 130)
-                visible: text.length > 0
+        }
+    }
+
+    Component {
+        id: hTimerComp
+        Rectangle {
+            implicitWidth: tmRow.implicitWidth + 12
+            implicitHeight: 22
+            width: implicitWidth; height: implicitHeight; radius: 11
+            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
+            border.width: 1; border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35)
+            Row {
+                id: tmRow; anchors.centerIn: parent; spacing: 4
+                AtollIcon { name: "timer"; width: 11; height: 11; color: theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    text: (typeof focusToolsModule !== "undefined" && focusToolsModule) ? focusToolsModule.collapsedClockText : ""
+                    color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: theme.fontFamily
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
         }
     }
@@ -283,11 +349,11 @@ Item {
         id: hCpuComp
         Row {
             spacing: 3
-            Text { text: "CPU"; color: theme.textTertiary; font.pixelSize: 10; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "CPU"; color: theme.textTertiary; font.pixelSize: 10; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Text {
-                text: (typeof monitorModule !== "undefined" && monitorModule) ? (Math.round(monitorModule.cpuPercent) + "%") : ""
+                text: (typeof monitorModule !== "undefined" && monitorModule) ? root.dg(Math.round(monitorModule.cpuPercent) + "%") : ""
                 color: (typeof monitorModule !== "undefined" && monitorModule && monitorModule.cpuPercent >= 85) ? theme.criticalColor : theme.textPrimary
-                font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: 11; font.weight: Font.DemiBold; font.family: theme.fontFamily; anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
@@ -296,10 +362,10 @@ Item {
         id: hMemComp
         Row {
             spacing: 3
-            Text { text: "MEM"; color: theme.textTertiary; font.pixelSize: 10; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "MEM"; color: theme.textTertiary; font.pixelSize: 10; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Text {
-                text: (typeof monitorModule !== "undefined" && monitorModule) ? (Math.round(monitorModule.memPercent) + "%") : ""
-                color: theme.textSecondary; font.pixelSize: 11; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter
+                text: (typeof monitorModule !== "undefined" && monitorModule) ? root.dg(Math.round(monitorModule.memPercent) + "%") : ""
+                color: theme.textSecondary; font.pixelSize: 11; font.weight: Font.Medium; font.family: theme.fontFamily; anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
@@ -310,8 +376,8 @@ Item {
             spacing: 4
             AtollIcon { name: "window"; width: 12; height: 12; color: theme.accent; anchors.verticalCenter: parent.verticalCenter }
             Text {
-                text: (typeof monitorModule !== "undefined" && monitorModule) ? String(monitorModule.openWindowCount) : ""
-                color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
+                text: (typeof monitorModule !== "undefined" && monitorModule) ? root.dg(String(monitorModule.openWindowCount)) : ""
+                color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: theme.fontFamily; anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
@@ -338,8 +404,8 @@ Item {
             spacing: 4
             AtollIcon { name: "folder"; width: 12; height: 12; color: theme.accent; anchors.verticalCenter: parent.verticalCenter }
             Text {
-                text: (typeof clipboardModule !== "undefined" && clipboardModule) ? String(clipboardModule.fileCount) : ""
-                color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
+                text: (typeof clipboardModule !== "undefined" && clipboardModule) ? root.dg(String(clipboardModule.fileCount)) : ""
+                color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: theme.fontFamily; anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
@@ -362,9 +428,9 @@ Item {
                     }
                     Text {
                         text: (typeof noticesModule !== "undefined" && noticesModule && noticesModule.pendingApprovalCount > 0)
-                              ? ("Approval " + noticesModule.pendingApprovalCount)
-                              : (noticesModule ? (noticesModule.activeAgentCount + " running") : "")
-                        color: theme.textPrimary; font.pixelSize: 10; font.weight: Font.DemiBold
+                              ? root.dg(String(noticesModule.pendingApprovalCount))
+                              : (noticesModule ? root.dg(String(noticesModule.activeAgentCount)) : "")
+                        color: theme.textPrimary; font.pixelSize: 10; font.weight: Font.DemiBold; font.family: theme.fontFamily
                     }
                 }
             }
@@ -373,8 +439,8 @@ Item {
                 visible: typeof noticesModule !== "undefined" && noticesModule && noticesModule.unreadCount > 0
                 AtollIcon { name: "notices"; width: 12; height: 12; color: theme.accent; anchors.verticalCenter: parent.verticalCenter }
                 Text {
-                    text: (typeof noticesModule !== "undefined" && noticesModule) ? String(noticesModule.unreadCount) : ""
-                    color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
+                    text: (typeof noticesModule !== "undefined" && noticesModule) ? root.dg(String(noticesModule.unreadCount)) : ""
+                    color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: theme.fontFamily; anchors.verticalCenter: parent.verticalCenter
                 }
             }
         }
@@ -384,8 +450,9 @@ Item {
         id: hAgendaComp
         Text {
             text: (typeof plannerModule !== "undefined" && plannerModule) ? plannerModule.collapsedSummary : ""
-            color: theme.reminder; font.pixelSize: 11; elide: Text.ElideRight; maximumLineCount: 1
-            width: Math.min(implicitWidth, 115)
+            color: theme.reminder; font.pixelSize: 11; font.family: theme.persianFontFamily
+            elide: Text.ElideRight; maximumLineCount: 1
+            width: Math.min(implicitWidth, 118)
         }
     }
 
@@ -393,10 +460,14 @@ Item {
         id: hWeatherComp
         Row {
             spacing: 4
-            AtollIcon { name: "weather"; width: 13; height: 13; color: theme.textSecondary; anchors.verticalCenter: parent.verticalCenter }
+            AtollIcon {
+                name: (typeof weatherModule !== "undefined" && weatherModule && weatherModule.conditionIcon.length > 0)
+                      ? weatherModule.conditionIcon : "weather"
+                width: 13; height: 13; color: theme.textSecondary; anchors.verticalCenter: parent.verticalCenter
+            }
             Text {
-                text: (typeof weatherModule !== "undefined" && weatherModule) ? weatherModule.temperatureText : ""
-                color: theme.textPrimary; font.pixelSize: 12; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter
+                text: (typeof weatherModule !== "undefined" && weatherModule) ? root.dg(weatherModule.temperatureText) : ""
+                color: theme.textPrimary; font.pixelSize: 12; font.weight: Font.Medium; font.family: theme.fontFamily; anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
@@ -413,16 +484,16 @@ Item {
                 visible: settings.clockStyle !== "SevenSegment"
                 text: settings.showDate ? (appController.clockDate + "  " + appController.clockTime) : appController.clockTime
                 color: theme.clockColor
-                font.pixelSize: settings.clockStyle === "Serif" ? 15 : 13
+                font.pixelSize: settings.clockStyle === "Serif" ? 14 : 13
                 font.italic: settings.clockStyle === "Serif"
-                font.weight: settings.clockStyle === "Simple" ? Font.Medium : Font.Normal
+                font.weight: settings.clockStyle === "Simple" ? Font.DemiBold : Font.Normal
                 font.family: settings.clockStyle === "Serif" ? "Georgia, Serif" : theme.fontFamily
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
 
-    // --- VERTICAL SLOT COMPONENTS (for Left / Right Edge Dock) ---
+    // --- VERTICAL SLOT COMPONENTS ---
     Component {
         id: vQuotaComp
         Column {
@@ -448,16 +519,17 @@ Item {
         Column {
             spacing: 4
             Rectangle {
-                width: 28; height: 28; radius: 7; color: theme.fill; border.width: 1; border.color: theme.outline; clip: true
+                width: 28; height: 28; radius: 7; color: theme.fill; border.width: 1; border.color: theme.outline
                 anchors.horizontalCenter: parent.horizontalCenter
-                Image {
+                RoundedCover {
+                    id: vCover
                     anchors.fill: parent
+                    radius: 6
                     source: (typeof mediaModule !== "undefined" && mediaModule) ? mediaModule.artUrl : ""
-                    fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready
                 }
                 AtollIcon {
                     anchors.centerIn: parent; width: 13; height: 13; name: "media"; color: theme.accent
-                    visible: !(typeof mediaModule !== "undefined" && mediaModule && mediaModule.artUrl.length > 0)
+                    visible: vCover.status !== Image.Ready
                 }
             }
             Row {
@@ -466,8 +538,7 @@ Item {
                     model: 4
                     Rectangle {
                         width: 2.2; radius: 1.1; anchors.bottom: parent.bottom
-                        color: (typeof mediaModule !== "undefined" && mediaModule && mediaModule.coverAccentColor.valid)
-                               ? mediaModule.coverAccentColor : theme.equalizerColor
+                        color: theme.equalizerColor
                         height: {
                             if (typeof mediaModule === "undefined" || !mediaModule || !mediaModule.playing) return 3
                             const bars = mediaModule.equalizerBars
@@ -481,12 +552,24 @@ Item {
     }
 
     Component {
+        id: vTimerComp
+        Column {
+            spacing: 1
+            AtollIcon { name: "timer"; width: 12; height: 12; color: theme.accent; anchors.horizontalCenter: parent.horizontalCenter }
+            Text {
+                text: (typeof focusToolsModule !== "undefined" && focusToolsModule) ? focusToolsModule.collapsedClockText : ""
+                color: theme.textPrimary; font.pixelSize: 9; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter
+            }
+        }
+    }
+
+    Component {
         id: vCpuComp
         Column {
             spacing: 0
             Text { text: "CPU"; color: theme.textTertiary; font.pixelSize: 8; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter }
             Text {
-                text: (typeof monitorModule !== "undefined" && monitorModule) ? (Math.round(monitorModule.cpuPercent) + "%") : "0%"
+                text: (typeof monitorModule !== "undefined" && monitorModule) ? root.dg(Math.round(monitorModule.cpuPercent) + "%") : "0%"
                 color: (typeof monitorModule !== "undefined" && monitorModule && monitorModule.cpuPercent >= 85) ? theme.criticalColor : theme.textPrimary
                 font.pixelSize: 11; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter
             }
@@ -499,7 +582,7 @@ Item {
             spacing: 0
             Text { text: "MEM"; color: theme.textTertiary; font.pixelSize: 8; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter }
             Text {
-                text: (typeof monitorModule !== "undefined" && monitorModule) ? (Math.round(monitorModule.memPercent) + "%") : "0%"
+                text: (typeof monitorModule !== "undefined" && monitorModule) ? root.dg(Math.round(monitorModule.memPercent) + "%") : "0%"
                 color: theme.textSecondary; font.pixelSize: 11; font.weight: Font.Medium; anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -511,7 +594,7 @@ Item {
             spacing: 2
             AtollIcon { name: "window"; width: 13; height: 13; color: theme.accent; anchors.horizontalCenter: parent.horizontalCenter }
             Text {
-                text: (typeof monitorModule !== "undefined" && monitorModule) ? String(monitorModule.openWindowCount) : "0"
+                text: (typeof monitorModule !== "undefined" && monitorModule) ? root.dg(String(monitorModule.openWindowCount)) : "0"
                 color: theme.textPrimary; font.pixelSize: 10; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -539,7 +622,7 @@ Item {
             spacing: 1
             AtollIcon { name: "folder"; width: 12; height: 12; color: theme.accent; anchors.horizontalCenter: parent.horizontalCenter }
             Text {
-                text: (typeof clipboardModule !== "undefined" && clipboardModule) ? String(clipboardModule.fileCount) : ""
+                text: (typeof clipboardModule !== "undefined" && clipboardModule) ? root.dg(String(clipboardModule.fileCount)) : ""
                 color: theme.textPrimary; font.pixelSize: 10; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -554,7 +637,7 @@ Item {
                 color: (typeof noticesModule !== "undefined" && noticesModule && noticesModule.pendingApprovalCount > 0) ? theme.caution : theme.accent
             }
             Text {
-                text: (typeof noticesModule !== "undefined" && noticesModule) ? String(Math.max(noticesModule.unreadCount, noticesModule.activeAgentCount)) : ""
+                text: (typeof noticesModule !== "undefined" && noticesModule) ? root.dg(String(Math.max(noticesModule.unreadCount, noticesModule.activeAgentCount))) : ""
                 color: theme.textPrimary; font.pixelSize: 10; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -569,9 +652,13 @@ Item {
         id: vWeatherComp
         Column {
             spacing: 1
-            AtollIcon { name: "weather"; width: 14; height: 14; color: theme.textSecondary; anchors.horizontalCenter: parent.horizontalCenter }
+            AtollIcon {
+                name: (typeof weatherModule !== "undefined" && weatherModule && weatherModule.conditionIcon.length > 0)
+                      ? weatherModule.conditionIcon : "weather"
+                width: 14; height: 14; color: theme.textSecondary; anchors.horizontalCenter: parent.horizontalCenter
+            }
             Text {
-                text: (typeof weatherModule !== "undefined" && weatherModule) ? weatherModule.temperatureText : ""
+                text: (typeof weatherModule !== "undefined" && weatherModule) ? root.dg(weatherModule.temperatureText) : ""
                 color: theme.textPrimary; font.pixelSize: 11; font.weight: Font.Medium; anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -597,7 +684,25 @@ Item {
         }
     }
 
-    // 3. Transient Alert / Quota Threshold / Agent Approval Banner
+    // Persistent Camera (Green) / Microphone (Red) Privacy Indicator Dot
+    Rectangle {
+        visible: appController.privacyDot > 0 && !root.alertActive
+        width: root.styleMode === "Indicator" ? 6 : 8
+        height: width
+        radius: width / 2
+        anchors.right: parent.right
+        anchors.rightMargin: root.styleMode === "Indicator" ? 4 : 10
+        anchors.verticalCenter: parent.verticalCenter
+        color: appController.privacyDot === 2 ? "#34D399" : "#F87171"
+        SequentialAnimation on opacity {
+            running: appController.privacyDot > 0 && settings.animationsEnabled
+            loops: Animation.Infinite
+            NumberAnimation { from: 1.0; to: 0.45; duration: 900; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 0.45; to: 1.0; duration: 900; easing.type: Easing.InOutSine }
+        }
+    }
+
+    // 3. Transient Alert / Live OSD Toast Banner
     RowLayout {
         id: alertRow
         anchors.centerIn: parent
@@ -605,7 +710,24 @@ Item {
         visible: root.alertActive
 
         Rectangle {
-            width: 8; height: 8; radius: 4
+            visible: appController.alertIcon.length > 0
+            Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 8
+            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+            AtollIcon {
+                anchors.centerIn: parent
+                name: appController.alertIcon
+                width: 13; height: 13
+                color: appController.alertIcon === "camera" ? "#34D399"
+                       : (appController.alertIcon === "mic" ? "#F87171"
+                       : (appController.alertIcon === "heart" ? theme.liked
+                       : (appController.alertSeverity === "critical" ? theme.criticalColor
+                       : (appController.alertSeverity === "warning" ? theme.warningColor : theme.accent))))
+            }
+        }
+
+        Rectangle {
+            visible: appController.alertIcon.length === 0
+            Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: 4
             color: appController.alertSeverity === "critical" ? theme.criticalColor
                    : ((appController.alertSeverity === "warning" || appController.alertSeverity === "approval") ? theme.warningColor : theme.accent)
         }
@@ -614,15 +736,27 @@ Item {
             spacing: 1
             Text {
                 text: appController.alertTitle
-                color: theme.textPrimary; font.pixelSize: 12; font.weight: Font.DemiBold
+                color: theme.textPrimary; font.pixelSize: 12; font.weight: Font.DemiBold; font.family: theme.persianFontFamily
                 elide: Text.ElideRight; maximumLineCount: 1
             }
             Text {
                 visible: appController.alertBody.length > 0
                 text: appController.alertBody
-                color: theme.textSecondary; font.pixelSize: 10
+                color: theme.textSecondary; font.pixelSize: 10; font.family: theme.persianFontFamily
                 elide: Text.ElideRight; maximumLineCount: 1
                 width: Math.min(implicitWidth, 230)
+            }
+        }
+
+        Rectangle {
+            visible: appController.alertProgress >= 0 && appController.alertButtons.length === 0
+            Layout.preferredWidth: 76; Layout.preferredHeight: 5; radius: 2.5
+            color: theme.track
+            Rectangle {
+                height: parent.height; radius: parent.radius
+                width: parent.width * Math.max(0, Math.min(1, appController.alertProgress / 100.0))
+                color: appController.alertIcon === "bolt" ? theme.success : theme.accent
+                Behavior on width { enabled: settings.animationsEnabled; NumberAnimation { duration: 110 } }
             }
         }
 
@@ -635,7 +769,7 @@ Item {
                     id: btnLbl; anchors.centerIn: parent
                     text: modelData.label || ""
                     color: modelData.primary ? theme.onAccent : theme.textPrimary
-                    font.pixelSize: 10; font.weight: Font.DemiBold
+                    font.pixelSize: 10; font.weight: Font.DemiBold; font.family: theme.fontFamily
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -643,13 +777,24 @@ Item {
                 }
             }
         }
+
+        MouseArea {
+            visible: appController.alertButtons.length === 0 && appController.alertTargetPage.length > 0
+            width: 18; height: 18
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                appController.openPage(appController.alertTargetPage, false)
+                appController.dismissAlert()
+            }
+            AtollIcon { anchors.centerIn: parent; width: 11; height: 11; name: "chevron-right"; color: theme.textTertiary }
+        }
     }
 
-    // Left & Right Collapsed Width Resize Handles (horizontal mode only)
+    // Left & Right Collapsed Width Resize Handles
     MouseArea {
         visible: !root.isVertical && root.styleMode !== "Indicator" && !root.alertActive
         anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-        width: 8; cursorShape: Qt.SizeHorCursor
+        width: 7; cursorShape: Qt.SizeHorCursor
         property real startX: 0; property int startW: 300
         onPressed: (m) => { startX = mapToGlobal(m.x, m.y).x; startW = root.width; m.accepted = true }
         onPositionChanged: (m) => {
@@ -662,7 +807,7 @@ Item {
     MouseArea {
         visible: !root.isVertical && root.styleMode !== "Indicator" && !root.alertActive
         anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
-        width: 8; cursorShape: Qt.SizeHorCursor
+        width: 7; cursorShape: Qt.SizeHorCursor
         property real startX: 0; property int startW: 300
         onPressed: (m) => { startX = mapToGlobal(m.x, m.y).x; startW = root.width; m.accepted = true }
         onPositionChanged: (m) => {

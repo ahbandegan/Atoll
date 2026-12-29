@@ -183,9 +183,14 @@ void ClipboardShelfModule::onClipboardChanged()
     saveToDisk();
     emit updated();
 
-    if (m_controller && !m_controller->isExpanded()) {
+    if (m_controller && !m_controller->isExpanded()
+        && (!m_settings || (m_settings->solarExtrasEnabled() && m_settings->alertCopy()))) {
+        const bool fa = m_settings && m_settings->language() == QStringLiteral("fa");
         const QString preview = item.text.simplified().left(48);
-        m_controller->showAlert(QStringLiteral("Copied"), preview, QStringLiteral("info"), 2000, QStringLiteral("clipboard"));
+        m_controller->showAlert(fa ? QStringLiteral("کپی شد") : QStringLiteral("Copied"),
+                                preview, QStringLiteral("info"),
+                                m_settings ? m_settings->alertDurationMs() : 2000,
+                                QStringLiteral("clipboard"), {}, {}, QStringLiteral("copy"));
     }
 }
 

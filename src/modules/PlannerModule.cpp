@@ -1,6 +1,8 @@
 #include "PlannerModule.h"
 #include "../core/AppController.h"
+#include "../core/LocalizationManager.h"
 #include "../core/SettingsManager.h"
+#include "../core/SolarCalendar.h"
 
 #include <QDir>
 #include <QFile>
@@ -21,11 +23,17 @@ PlannerModule::PlannerModule(SettingsManager *settings,
     , m_connectionName(QStringLiteral("atoll_planner_db"))
 {
     m_selectedDate = QDate::currentDate();
-    m_viewYear = m_selectedDate.year();
-    m_viewMonth = m_selectedDate.month();
+    syncViewFromDate(m_selectedDate);
 
     initDatabase();
     loadAll();
+
+    if (m_settings) {
+        connect(m_settings, &SettingsManager::settingsChanged, this, [this]() {
+            syncViewFromDate(m_selectedDate);
+            emit updated();
+        });
+    }
 
     m_reminderTimer.setInterval(30000);
     connect(&m_reminderTimer, &QTimer::timeout, this, &PlannerModule::checkReminders);
@@ -37,6 +45,41 @@ PlannerModule::~PlannerModule()
 {
     if (m_db.isOpen())
         m_db.close();
+}
+
+bool PlannerModule::useSolar() const
+{
+    return !m_settings || m_settings->calendarType() != QStringLiteral("gregorian");
+}
+
+bool PlannerModule::isPersian() const
+{
+    return m_settings && m_settings->language() == QStringLiteral("fa");
+}
+
+bool PlannerModule::usePersianDigits() const
+{
+    return isPersian() && (!m_settings || m_settings->persianDigits());
+}
+
+int PlannerModule::weekStartQtDay() const
+{
+    const QString w = m_settings ? m_settings->weekStartDay() : QStringLiteral("saturday");
+    if (w == QStringLiteral("sunday")) return 7;
+    if (w == QStringLiteral("monday")) return 1;
+    return 6; // Saturday
+}
+
+void PlannerModule::syncViewFromDate(const QDate &date)
+{
+    if (useSolar()) {
+        const auto j = SolarCalendar::fromGregorian(date);
+        m_viewYear = j.year;
+        m_viewMonth = j.month;
+    } else {
+        m_viewYear = date.year();
+        m_viewMonth = date.month();
+    }
 }
 
 void PlannerModule::initDatabase()
@@ -112,42 +155,151 @@ int PlannerModule::viewMonth() const { return m_viewMonth; }
 
 QString PlannerModule::monthTitle() const
 {
-    return QLocale::c().monthName(m_viewMonth) + QStringLiteral(" ") + QString::number(m_viewYear);
+    if (useSolar())
+        return SolarCalendar::formatHeading(m_viewYear, m_viewMonth, isPersian(), usePersianDigits());
+    const QString s = QLocale::c().monthName(m_viewMonth) + QStringLiteral(" ") + QString::number(m_viewYear);
+    return usePersianDigits() ? LocalizationManager::toPersianDigits(s) : s;
 }
 
 QString PlannerModule::selectedDate() const { return m_selectedDate.toString(Qt::ISODate); }
+
+QString PlannerModule::selectedDateHeading() const
+{
+    return SolarCalendar::formatFullDate(m_selectedDate, useSolar(), isPersian(), usePersianDigits());
+}
+
+bool PlannerModule::selectedIsToday() const
+{
+    return m_selectedDate == QDate::currentDate();
+}
+
+QStringList PlannerModule::weekdayHeaders() const
+{
+    QStringList out;
+    const int start = weekStartQtDay(); // 1=Mon..7=Sun
+    const bool fa = isPersian();
+    for (int i = 0; i < 7; ++i) {
+        const int dow = ((start - 1 + i) % 7) + 1;
+        out.append(SolarCalendar::weekdayShort(dow, fa));
+    }
+    return out;
+}
+
+QVariantList PlannerModule::dayChips() const
+{
+    QVariantList chips;
+    const bool fa = isPersian();
+    const bool faNum = usePersianDigits();
+    const bool solar = useSolar();
+    const QDate today = QDate::currentDate();
+    auto num = [&](const QString &s) { return faNum ? LocalizationManager::toPersianDigits(s) : s; };
+
+    // 1. Dual Date Chip (Blue)
+    if (!m_settings || m_settings->solarDualDate()) {
+        QVariantMap c;
+        c["kind"] = QStringLiteral("dual");
+        c["text"] = SolarCalendar::formatDualDate(m_selectedDate, solar, fa, faNum);
+        chips.append(c);
+    }
+
+    const auto info = SolarCalendar::iranInfoFor(m_selectedDate);
+
+    // 2. Official Holiday Chip (Rose/Red)
+    if ((!m_settings || m_settings->solarHolidays()) && info.isOfficialHoliday()) {
+        QVariantMap c;
+        c["kind"] = QStringLiteral("holiday");
+        c["text"] = fa ? info.holidayFa : info.holidayEn;
+        chips.append(c);
+    }
+
+    // 3. Cultural / Religious Occasion Chip (Lavender)
+    if ((!m_settings || m_settings->solarEvents()) && !info.occasionFa.isEmpty()) {
+        QVariantMap c;
+        c["kind"] = QStringLiteral("occasion");
+        c["text"] = fa ? info.occasionFa : info.occasionEn;
+        chips.append(c);
+    }
+
+    // 4. Nowruz Countdown Chip (Green/Teal)
+    if (m_settings && m_settings->solarNowruz()) {
+        const int days = SolarCalendar::daysUntilNowruz(today);
+        if (days > 0) {
+            QVariantMap c;
+            c["kind"] = QStringLiteral("nowruz");
+            c["text"] = fa
+                ? num(QStringLiteral("%1 روز تا نوروز").arg(days))
+                : QStringLiteral("Nowruz · %1d").arg(days);
+            chips.append(c);
+        }
+    }
+
+    // 5. Next Holiday Countdown Chip (Amber, skips Thu/Fri)
+    if (m_settings && m_settings->solarNextHoliday()) {
+        const auto nh = SolarCalendar::nextHoliday(today);
+        if (nh.valid) {
+            QVariantMap c;
+            c["kind"] = QStringLiteral("nextHoliday");
+            const QString title = (fa ? nh.titleFa : nh.titleEn).section(QStringLiteral(" · "), 0, 0);
+            c["text"] = fa
+                ? num(QStringLiteral("%1 روز تا %2").arg(nh.days).arg(title))
+                : QStringLiteral("%1 · %2d").arg(title).arg(nh.days);
+            chips.append(c);
+        }
+    }
+
+    return chips;
+}
+
+int PlannerModule::pendingTodoCount() const
+{
+    const QString iso = m_selectedDate.toString(Qt::ISODate);
+    int n = 0;
+    for (const auto &td : m_todos) {
+        if (!td.done && (td.dueDate == iso || td.dueDate.isEmpty()))
+            ++n;
+    }
+    return n;
+}
 
 void PlannerModule::setSelectedDate(const QString &isoDate)
 {
     const QDate d = QDate::fromString(isoDate, Qt::ISODate);
     if (!d.isValid() || d == m_selectedDate) return;
     m_selectedDate = d;
-    m_viewYear = d.year();
-    m_viewMonth = d.month();
+    syncViewFromDate(d);
     emit updated();
 }
 
 void PlannerModule::prevMonth()
 {
-    const QDate d = QDate(m_viewYear, m_viewMonth, 1).addMonths(-1);
-    m_viewYear = d.year();
-    m_viewMonth = d.month();
+    if (useSolar()) {
+        --m_viewMonth;
+        if (m_viewMonth < 1) { m_viewMonth = 12; --m_viewYear; }
+    } else {
+        const QDate d = QDate(m_viewYear, m_viewMonth, 1).addMonths(-1);
+        m_viewYear = d.year();
+        m_viewMonth = d.month();
+    }
     emit updated();
 }
 
 void PlannerModule::nextMonth()
 {
-    const QDate d = QDate(m_viewYear, m_viewMonth, 1).addMonths(1);
-    m_viewYear = d.year();
-    m_viewMonth = d.month();
+    if (useSolar()) {
+        ++m_viewMonth;
+        if (m_viewMonth > 12) { m_viewMonth = 1; ++m_viewYear; }
+    } else {
+        const QDate d = QDate(m_viewYear, m_viewMonth, 1).addMonths(1);
+        m_viewYear = d.year();
+        m_viewMonth = d.month();
+    }
     emit updated();
 }
 
 void PlannerModule::goToday()
 {
     m_selectedDate = QDate::currentDate();
-    m_viewYear = m_selectedDate.year();
-    m_viewMonth = m_selectedDate.month();
+    syncViewFromDate(m_selectedDate);
     emit updated();
 }
 
@@ -169,9 +321,17 @@ bool PlannerModule::eventOccursOn(const PlannerEvent &ev, const QDate &day) cons
 QVariantList PlannerModule::monthGrid() const
 {
     QVariantList grid;
-    const QDate firstOfMonth(m_viewYear, m_viewMonth, 1);
-    // Monday-first 6-week grid (42 cells)
-    const int offset = firstOfMonth.dayOfWeek() - 1;
+    const bool solar = useSolar();
+    const bool faNum = usePersianDigits();
+    const bool fridayRed = !m_settings || m_settings->solarFridayRed();
+    const bool showHolidays = !m_settings || m_settings->solarHolidays();
+
+    const QDate firstOfMonth = solar
+        ? SolarCalendar::toGregorian(m_viewYear, m_viewMonth, 1)
+        : QDate(m_viewYear, m_viewMonth, 1);
+
+    const int startDow = weekStartQtDay(); // 1..7
+    const int offset = (firstOfMonth.dayOfWeek() - startDow + 7) % 7;
     const QDate gridStart = firstOfMonth.addDays(-offset);
     const QDate today = QDate::currentDate();
 
@@ -187,12 +347,29 @@ QVariantList PlannerModule::monthGrid() const
             if (!td.done && td.dueDate == iso) { hasUnfinishedTodo = true; break; }
         }
 
+        int displayDay = d.day();
+        bool inMonth = (d.month() == m_viewMonth);
+        if (solar) {
+            const auto j = SolarCalendar::fromGregorian(d);
+            displayDay = j.day;
+            inMonth = (j.month == m_viewMonth && j.year == m_viewYear);
+        }
+
+        const auto iran = SolarCalendar::iranInfoFor(d);
+        const bool isFriday = (d.dayOfWeek() == 5);
+        const bool isRedDay = (fridayRed && isFriday) || (showHolidays && iran.isOfficialHoliday());
+
         QVariantMap cell;
         cell["iso"] = iso;
-        cell["day"] = d.day();
-        cell["inMonth"] = (d.month() == m_viewMonth);
+        cell["day"] = displayDay;
+        cell["dayText"] = faNum ? LocalizationManager::toPersianDigits(QString::number(displayDay))
+                                : QString::number(displayDay);
+        cell["inMonth"] = inMonth;
         cell["isToday"] = (d == today);
         cell["isSelected"] = (d == m_selectedDate);
+        cell["isFriday"] = isFriday;
+        cell["isHoliday"] = iran.isOfficialHoliday();
+        cell["isRedDay"] = isRedDay;
         cell["hasEvent"] = hasEvent;
         cell["hasUnfinishedTodo"] = hasUnfinishedTodo;
         cell["hasNote"] = !m_notes.value(iso).trimmed().isEmpty();
@@ -214,23 +391,29 @@ QVariantList PlannerModule::selectedEvents() const
     });
 
     const QDateTime now = QDateTime::currentDateTime();
+    const bool fa = isPersian();
+    const bool faNum = usePersianDigits();
     QVariantList out;
     for (const auto &ev : list) {
         QDateTime occStart(m_selectedDate, ev.start.time());
         QDateTime occEnd(m_selectedDate, ev.end.time());
         if (occEnd <= occStart) occEnd = occStart.addSecs(3600);
+        QString range = ev.allDay
+            ? (fa ? QStringLiteral("تمام روز") : QStringLiteral("All day"))
+            : QStringLiteral("%1 – %2").arg(ev.start.toString("HH:mm"), ev.end.toString("HH:mm"));
+        if (faNum) range = LocalizationManager::toPersianDigits(range);
+
         QVariantMap m;
         m["id"] = ev.id;
         m["title"] = ev.title;
         m["notes"] = ev.notes;
         m["allDay"] = ev.allDay;
-        m["timeRange"] = ev.allDay
-            ? QStringLiteral("All day")
-            : QStringLiteral("%1 – %2").arg(ev.start.toString("HH:mm"), ev.end.toString("HH:mm"));
+        m["timeRange"] = range;
         m["repeatRule"] = ev.repeatRule;
         m["remindMinutes"] = ev.remindMinutes;
         m["ended"] = !ev.allDay && occEnd < now;
         m["ongoing"] = !ev.allDay && occStart <= now && now <= occEnd;
+        m["isRtlText"] = LocalizationManager::containsPersian(ev.title);
         out.append(m);
     }
     return out;
@@ -247,6 +430,7 @@ QVariantList PlannerModule::selectedTodos() const
             m["title"] = td.title;
             m["anytime"] = td.dueDate.isEmpty();
             m["done"] = td.done;
+            m["isRtlText"] = LocalizationManager::containsPersian(td.title);
             out.append(m);
         }
     }
@@ -277,6 +461,9 @@ QString PlannerModule::collapsedSummary() const
 {
     const QDate today = QDate::currentDate();
     const QDateTime now = QDateTime::currentDateTime();
+    const bool fa = isPersian();
+    const bool faNum = usePersianDigits();
+    auto num = [&](const QString &s) { return faNum ? LocalizationManager::toPersianDigits(s) : s; };
 
     // 1. Event ongoing or starting within 60 minutes
     for (const auto &ev : m_events) {
@@ -285,11 +472,15 @@ QString PlannerModule::collapsedSummary() const
         QDateTime en(today, ev.end.time());
         if (st <= now && now <= en) {
             const int minsLeft = std::max<int>(1, static_cast<int>(now.secsTo(en) / 60));
-            return QStringLiteral("%1 · %2m left").arg(ev.title.left(18)).arg(minsLeft);
+            return num(fa
+                ? QStringLiteral("%1 · %2 دقیقه").arg(ev.title.left(16)).arg(minsLeft)
+                : QStringLiteral("%1 · %2m left").arg(ev.title.left(18)).arg(minsLeft));
         }
         const qint64 untilMin = now.secsTo(st) / 60;
         if (untilMin >= 0 && untilMin <= 60) {
-            return QStringLiteral("%1 in %2m").arg(ev.title.left(18)).arg(untilMin);
+            return num(fa
+                ? QStringLiteral("%1 در %2 دقیقه").arg(ev.title.left(16)).arg(untilMin)
+                : QStringLiteral("%1 in %2m").arg(ev.title.left(18)).arg(untilMin));
         }
     }
 
@@ -300,8 +491,18 @@ QString PlannerModule::collapsedSummary() const
         if (!td.done && (td.dueDate == todayIso || td.dueDate.isEmpty()))
             ++pendingTodos;
     }
-    if (pendingTodos > 0)
-        return QStringLiteral("%1 to-do%2").arg(pendingTodos).arg(pendingTodos == 1 ? "" : "s");
+    if (pendingTodos > 0) {
+        return num(fa
+            ? QStringLiteral("%1 کار").arg(pendingTodos)
+            : QStringLiteral("%1 to-do%2").arg(pendingTodos).arg(pendingTodos == 1 ? "" : "s"));
+    }
+
+    // 3. Today's Iranian holiday if enabled
+    if (useSolar() && (!m_settings || m_settings->solarHolidays())) {
+        const auto iran = SolarCalendar::iranInfoFor(today);
+        if (iran.isOfficialHoliday())
+            return (fa ? iran.holidayFa : iran.holidayEn).left(18);
+    }
 
     return {};
 }
@@ -424,6 +625,7 @@ void PlannerModule::checkReminders()
     if (!m_controller) return;
     const QDate today = QDate::currentDate();
     const QDateTime now = QDateTime::currentDateTime();
+    const bool fa = isPersian();
 
     for (const auto &ev : m_events) {
         if (ev.remindMinutes < 0 || ev.allDay || !eventOccursOn(ev, today))
@@ -435,8 +637,10 @@ void PlannerModule::checkReminders()
         if (!m_firedReminders.contains(fireKey) && now >= remindDt && now <= startDt.addSecs(120)) {
             m_firedReminders.insert(fireKey);
             m_controller->showAlert(
-                QStringLiteral("Upcoming: %1").arg(ev.title),
-                QStringLiteral("Starts at %1").arg(ev.start.toString("HH:mm")),
+                fa ? QStringLiteral("رویداد پیش‌رو: %1").arg(ev.title)
+                   : QStringLiteral("Upcoming: %1").arg(ev.title),
+                fa ? QStringLiteral("شروع در ساعت %1").arg(LocalizationManager::toPersianDigits(ev.start.toString("HH:mm")))
+                   : QStringLiteral("Starts at %1").arg(ev.start.toString("HH:mm")),
                 QStringLiteral("warning"), 8000, QStringLiteral("planner"));
         }
     }

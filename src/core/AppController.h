@@ -26,6 +26,8 @@ class AppController : public QObject {
     Q_PROPERTY(QString activePageId READ activePageId WRITE setActivePageId NOTIFY activePageChanged)
     Q_PROPERTY(bool settingsOpen READ settingsOpen WRITE setSettingsOpen NOTIFY activePageChanged)
     Q_PROPERTY(bool keyboardFocused READ keyboardFocused NOTIFY keyboardFocusedChanged)
+    Q_PROPERTY(bool textInputActive READ textInputActive WRITE setTextInputActive NOTIFY keyboardFocusedChanged)
+    Q_PROPERTY(bool dialogOpen READ dialogOpen WRITE setDialogOpen NOTIFY dialogOpenChanged)
     Q_PROPERTY(bool effectivePassThrough READ effectivePassThrough NOTIFY passThroughChanged)
     Q_PROPERTY(bool tempPassThrough READ tempPassThrough NOTIFY passThroughChanged)
     Q_PROPERTY(bool fullscreenActive READ fullscreenActive NOTIFY windowEnvironmentChanged)
@@ -40,14 +42,20 @@ class AppController : public QObject {
     Q_PROPERTY(int liveDragX READ liveDragX NOTIFY islandDragChanged)
     Q_PROPERTY(int liveDragY READ liveDragY NOTIFY islandDragChanged)
 
-    // Transient island banner alert (quota 70%/90%, device battery, weather, notice, agent approval)
+    // Transient island banner alert
     Q_PROPERTY(bool alertActive READ alertActive NOTIFY alertChanged)
     Q_PROPERTY(QString alertTitle READ alertTitle NOTIFY alertChanged)
     Q_PROPERTY(QString alertBody READ alertBody NOTIFY alertChanged)
     Q_PROPERTY(QString alertSeverity READ alertSeverity NOTIFY alertChanged) // info | warning | critical | approval
+    Q_PROPERTY(QString alertIcon READ alertIcon NOTIFY alertChanged)
+    Q_PROPERTY(int alertProgress READ alertProgress NOTIFY alertChanged) // -1 = none, 0..100 = bar
     Q_PROPERTY(QString alertActionId READ alertActionId NOTIFY alertChanged)
     Q_PROPERTY(QString alertTargetPage READ alertTargetPage NOTIFY alertChanged)
     Q_PROPERTY(QVariantList alertButtons READ alertButtons NOTIFY alertChanged)
+
+    // Privacy indicator dot (0 = off, 1 = mic red, 2 = camera green priority) & Skydive overlap yield
+    Q_PROPERTY(int privacyDot READ privacyDot NOTIFY privacyDotChanged)
+    Q_PROPERTY(bool yieldedByOverlay READ yieldedByOverlay NOTIFY islandStateChanged)
 
 public:
     explicit AppController(SettingsManager *settings,
@@ -68,6 +76,10 @@ public:
     bool settingsOpen() const;
     void setSettingsOpen(bool open);
     bool keyboardFocused() const;
+    bool textInputActive() const;
+    void setTextInputActive(bool active);
+    bool dialogOpen() const;
+    void setDialogOpen(bool open);
     bool effectivePassThrough() const;
     bool tempPassThrough() const;
     bool fullscreenActive() const;
@@ -86,9 +98,15 @@ public:
     QString alertTitle() const;
     QString alertBody() const;
     QString alertSeverity() const;
+    QString alertIcon() const;
+    int alertProgress() const;
     QString alertActionId() const;
     QString alertTargetPage() const;
     QVariantList alertButtons() const;
+    int privacyDot() const;
+    void setPrivacyDot(int level);
+    bool yieldedByOverlay() const;
+    void setYieldedByOverlay(bool yielded);
 
     Q_INVOKABLE void expand(bool viaShortcut = false);
     Q_INVOKABLE void collapse();
@@ -105,13 +123,16 @@ public:
     Q_INVOKABLE void beginIslandDrag(int shellX, int shellY);
     Q_INVOKABLE void updateIslandDrag(int shellW, int shellH);
     Q_INVOKABLE void endIslandDrag();
+    Q_INVOKABLE void resetCustomPosition();
     Q_INVOKABLE void showAlert(const QString &title,
                                const QString &body,
                                const QString &severity = QStringLiteral("info"),
                                int durationMs = 5000,
                                const QString &targetPage = {},
                                const QString &actionId = {},
-                               const QVariantList &buttons = {});
+                               const QVariantList &buttons = {},
+                               const QString &icon = {},
+                               int progress = -1);
     Q_INVOKABLE void dismissAlert();
     Q_INVOKABLE void triggerAlertButton(const QString &buttonKey);
 
@@ -120,12 +141,14 @@ signals:
     void effectiveStyleChanged();
     void activePageChanged();
     void keyboardFocusedChanged();
+    void dialogOpenChanged();
     void passThroughChanged();
     void windowEnvironmentChanged();
     void pixelShiftChanged();
     void clockTicked();
     void resourceProfileChanged();
     void alertChanged();
+    void privacyDotChanged();
     void alertButtonClicked(const QString &actionId, const QString &buttonKey);
     void islandDragChanged();
 
@@ -143,9 +166,11 @@ private:
     QWindow *m_window = nullptr;
 
     QString m_islandState = QStringLiteral("Collapsed"); // Collapsed | Expanded | Hidden
-    QString m_activePageId = QStringLiteral("ai");
+    QString m_activePageId = QStringLiteral("media");
     bool m_settingsOpen = false;
     bool m_keyboardFocused = false;
+    bool m_textInputActive = false;
+    bool m_dialogOpen = false;
     bool m_tempPassThrough = false;
     bool m_fullscreenActive = false;
     bool m_maximizedActive = false;
@@ -162,9 +187,13 @@ private:
     QString m_alertTitle;
     QString m_alertBody;
     QString m_alertSeverity;
+    QString m_alertIcon;
+    int m_alertProgress = -1;
     QString m_alertActionId;
     QString m_alertTargetPage;
     QVariantList m_alertButtons;
+    int m_privacyDot = 0;
+    bool m_yieldedByOverlay = false;
 
     QTimer m_clockTimer;
     QTimer m_pixelShiftTimer;

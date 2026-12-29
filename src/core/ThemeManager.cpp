@@ -621,7 +621,19 @@ bool ThemeManager::isDark() const
 
 QString ThemeManager::fontFamily() const
 {
-    return m_settings ? m_settings->fontFamily() : QString();
+    if (!m_settings)
+        return {};
+    const QString custom = m_settings->fontFamily();
+    if (!custom.isEmpty())
+        return custom;
+    if (m_settings->language() == QStringLiteral("fa"))
+        return persianFontFamily();
+    return {};
+}
+
+QString ThemeManager::persianFontFamily() const
+{
+    return QStringLiteral("Estedad");
 }
 
 void ThemeManager::setFontFamily(const QString &family)

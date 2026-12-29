@@ -1,7 +1,9 @@
 #include "WeatherModule.h"
 #include "../core/AppController.h"
+#include "../core/LocalizationManager.h"
 #include "../core/SecurityVault.h"
 #include "../core/SettingsManager.h"
+#include "../core/SolarCalendar.h"
 
 #include <QDateTime>
 #include <QFile>
@@ -32,8 +34,11 @@ WeatherModule::WeatherModule(SettingsManager *settings,
 
     if (m_settings) {
         connect(m_settings, &SettingsManager::settingUpdated, this, [this](const QString &key) {
-            if (key == "weatherUnit") emit updated();
+            if (key == "weatherUnit" || key == "language" || key == "persianDigits") emit updated();
             if (key == "weatherProvider" || key == "qweatherHost") refresh();
+        });
+        connect(m_settings, &SettingsManager::settingsChanged, this, [this]() {
+            emit updated();
         });
     }
 
@@ -50,7 +55,8 @@ QString WeatherModule::cityName() const
 {
     if (m_selectedCityIndex >= 0 && m_selectedCityIndex < m_cities.size())
         return m_cities[m_selectedCityIndex].name;
-    return QStringLiteral("Locating...");
+    const bool fa = m_settings && m_settings->language() == QStringLiteral("fa");
+    return fa ? QStringLiteral("در حال مکان‌یابی...") : QStringLiteral("Locating...");
 }
 QString WeatherModule::sourceName() const { return m_sourceName; }
 QString WeatherModule::lastUpdatedText() const { return m_lastUpdatedText; }
@@ -69,14 +75,43 @@ QString WeatherModule::todayRangeText() const
     if (!m_hasData) return QStringLiteral("--");
     return QStringLiteral("%1 – %2").arg(formatTemp(m_todayLowC), formatTemp(m_todayHighC));
 }
-QString WeatherModule::conditionText() const { return m_hasData ? wmoDescription(m_weatherCode) : m_statusText; }
+QString WeatherModule::conditionText() const
+{
+    const bool fa = m_settings && m_settings->language() == QStringLiteral("fa");
+    if (!m_hasData)
+        return m_statusText;
+    const QString desc = wmoDescription(m_weatherCode);
+    if (!fa)
+        return desc;
+    if (m_weatherCode == 0) return QStringLiteral("آسمان صاف");
+    if (m_weatherCode <= 2) return QStringLiteral("نیمه‌ابری");
+    if (m_weatherCode == 3) return QStringLiteral("ابری");
+    if (m_weatherCode == 45 || m_weatherCode == 48) return QStringLiteral("مه‌آلود");
+    if (m_weatherCode >= 51 && m_weatherCode <= 57) return QStringLiteral("نم‌نم باران");
+    if (m_weatherCode >= 61 && m_weatherCode <= 67) return QStringLiteral("بارانی");
+    if (m_weatherCode >= 71 && m_weatherCode <= 77) return QStringLiteral("برفی");
+    if (m_weatherCode >= 80 && m_weatherCode <= 82) return QStringLiteral("رگبار باران");
+    if (m_weatherCode >= 85 && m_weatherCode <= 86) return QStringLiteral("رگبار برف");
+    if (m_weatherCode >= 95) return QStringLiteral("رعدوبرق");
+    return QStringLiteral("ابری");
+}
 QString WeatherModule::conditionIcon() const { return wmoIcon(m_weatherCode, m_isDay); }
 int WeatherModule::weatherCode() const { return m_weatherCode; }
 bool WeatherModule::isDay() const { return m_isDay; }
 int WeatherModule::humidity() const { return m_humidity; }
 QString WeatherModule::windText() const { return QStringLiteral("%1 km/h").arg(qRound(m_windKmh)); }
 int WeatherModule::aqi() const { return m_aqi; }
-QString WeatherModule::aqiCategory() const { return m_aqi >= 0 ? aqiLabel(m_aqi) : QStringLiteral("--"); }
+QString WeatherModule::aqiCategory() const
+{
+    if (m_aqi < 0) return QStringLiteral("--");
+    const bool fa = m_settings && m_settings->language() == QStringLiteral("fa");
+    if (!fa) return aqiLabel(m_aqi);
+    if (m_aqi <= 50) return QStringLiteral("پاک");
+    if (m_aqi <= 100) return QStringLiteral("سالم");
+    if (m_aqi <= 150) return QStringLiteral("ناسالم حساس");
+    if (m_aqi <= 200) return QStringLiteral("ناسالم");
+    return QStringLiteral("خطرناک");
+}
 double WeatherModule::uvIndex() const { return m_uvIndex; }
 double WeatherModule::pressureHpa() const { return m_pressureHpa; }
 double WeatherModule::visibilityKm() const { return m_visibilityKm; }
@@ -121,14 +156,14 @@ QString WeatherModule::wmoDescription(int code)
 
 QString WeatherModule::wmoIcon(int code, bool isDay)
 {
-    if (code == 0) return isDay ? QStringLiteral("☀") : QStringLiteral("☾");
-    if (code <= 2) return isDay ? QStringLiteral("⛅") : QStringLiteral("☁");
-    if (code == 3) return QStringLiteral("☁");
-    if (code == 45 || code == 48) return QStringLiteral("🌫");
-    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return QStringLiteral("🌧");
-    if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return QStringLiteral("❄");
-    if (code >= 95) return QStringLiteral("⛈");
-    return QStringLiteral("☁");
+    if (code == 0) return isDay ? QStringLiteral("weather-sun") : QStringLiteral("weather-moon");
+    if (code <= 2) return isDay ? QStringLiteral("weather-partly") : QStringLiteral("weather-cloud");
+    if (code == 3) return QStringLiteral("weather-cloud");
+    if (code == 45 || code == 48) return QStringLiteral("weather-fog");
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return QStringLiteral("weather-rain");
+    if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return QStringLiteral("weather-snow");
+    if (code >= 95) return QStringLiteral("weather-storm");
+    return QStringLiteral("weather-cloud");
 }
 
 QString WeatherModule::aqiLabel(int aqi)
@@ -346,9 +381,10 @@ void WeatherModule::fetchOpenMeteo(const WeatherCity &city)
         for (int i = 0; i < hTimes.size(); ++i) {
             const QDateTime dt = QDateTime::fromString(hTimes[i].toString(), Qt::ISODate);
             if (!dt.isValid()) continue;
-            const qint64 diffH = apiNow.secsTo(dt) / 3600;
-            if (diffH < -2 || diffH > 48) continue;
-            if (diffH == 0 && i < hUv.size())
+            const qint64 diffSec = apiNow.secsTo(dt);
+            const bool isCurrentHour = (dt.date() == apiNow.date() && dt.time().hour() == apiNow.time().hour());
+            if (diffSec < -9000 || diffSec > 48 * 3600) continue;
+            if (isCurrentHour && i < hUv.size())
                 m_uvIndex = hUv[i].toDouble();
 
             QVariantMap hm;
@@ -357,8 +393,8 @@ void WeatherModule::fetchOpenMeteo(const WeatherCity &city)
             hm["tempText"] = formatTemp(hTemps[i].toDouble());
             hm["precipProb"] = hProbs[i].toInt();
             hm["icon"] = wmoIcon(hCodes[i].toInt(), dt.time().hour() >= 6 && dt.time().hour() < 19);
-            hm["isPast"] = (diffH < 0);
-            hm["isNow"] = (diffH == 0);
+            hm["isPast"] = (!isCurrentHour && diffSec < 0);
+            hm["isNow"] = isCurrentHour;
             m_hourlyForecast.append(hm);
         }
 
@@ -389,6 +425,9 @@ void WeatherModule::fetchOpenMeteo(const WeatherCity &city)
             if (iso < todayIso) continue;
             const QDate date = QDate::fromString(iso, Qt::ISODate);
             QVariantMap dm;
+            dm["iso"] = iso;
+            dm["isToday"] = (iso == todayIso);
+            dm["dayOfWeek"] = date.dayOfWeek();
             dm["dayLabel"] = (iso == todayIso) ? QStringLiteral("Today") : date.toString(QStringLiteral("ddd"));
             dm["icon"] = wmoIcon(dCodes[i].toInt(), true);
             dm["lowText"] = formatTemp(dMin[i].toDouble());

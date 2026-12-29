@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Atoll VERSION 0.2.0 LANGUAGES CXX)
+project(Atoll VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,6 +11,9 @@ set(CMAKE_AUTORCC ON)
 set(ATOLL_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(ATOLL_QML_DIR "${CMAKE_CURRENT_SOURCE_DIR}/qml")
 
+option(ATOLL_ENABLE_MULTIMEDIA "Enable built-in Local Music player and Ambient Soundscape via Qt6::Multimedia" ON)
+option(ATOLL_ENABLE_LAYERSHELLQT "Enable native Wayland layer-shell anchoring via LayerShellQt" ON)
+
 find_package(Qt6 REQUIRED COMPONENTS
     Core
     Gui
@@ -18,20 +21,27 @@ find_package(Qt6 REQUIRED COMPONENTS
     QuickControls2
     QuickLayouts
     Network
-    Svg
     Concurrent
     Sql
     Widgets
 )
+if(ATOLL_ENABLE_MULTIMEDIA)
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+endif()
 
 if(UNIX AND NOT APPLE)
     find_package(Qt6 REQUIRED COMPONENTS DBus)
-    find_package(LayerShellQt QUIET)
+    if(ATOLL_ENABLE_LAYERSHELLQT)
+        find_package(LayerShellQt QUIET)
+    endif()
     find_package(PkgConfig QUIET)
     if(PkgConfig_FOUND)
         pkg_check_modules(X11 QUIET x11)
         pkg_check_modules(XFIXES QUIET xfixes)
-        pkg_check_modules(OPENSSL QUIET openssl)
+        pkg_check_modules(LIBCRYPTO QUIET libcrypto)
+        if(NOT LIBCRYPTO_FOUND)
+            pkg_check_modules(LIBCRYPTO QUIET openssl)
+        endif()
     endif()
 endif()
 
@@ -42,8 +52,13 @@ endif()
 
 set(ATOLL_CORE_SOURCES
     src/main.cpp
+    assets/resources.qrc
     src/core/SettingsManager.h
     src/core/SettingsManager.cpp
+    src/core/LocalizationManager.h
+    src/core/LocalizationManager.cpp
+    src/core/SolarCalendar.h
+    src/core/SolarCalendar.cpp
     src/core/ThemeManager.h
     src/core/ThemeManager.cpp
     src/core/SecurityVault.h
@@ -65,6 +80,8 @@ set(ATOLL_CORE_SOURCES
     src/modules/PlannerModule.cpp
     src/modules/WeatherModule.h
     src/modules/WeatherModule.cpp
+    src/modules/LocalMusicModule.h
+    src/modules/LocalMusicModule.cpp
     src/modules/MediaModule.h
     src/modules/MediaModule.cpp
     src/modules/DeviceBatteriesModule.h
@@ -73,6 +90,12 @@ set(ATOLL_CORE_SOURCES
     src/modules/AiUsageModule.cpp
     src/modules/NoticesAgentsModule.h
     src/modules/NoticesAgentsModule.cpp
+    src/modules/SolarExtrasModule.h
+    src/modules/SolarExtrasModule.cpp
+    src/modules/FocusToolsModule.h
+    src/modules/FocusToolsModule.cpp
+    src/modules/TranslateModule.h
+    src/modules/TranslateModule.cpp
 )
 
 set(ATOLL_PLATFORM_SOURCES)
@@ -125,6 +148,8 @@ qt_add_qml_module(atoll
     QML_FILES
         qml/Main.qml
         qml/components/AtollIcon.qml
+        qml/components/AtollSlider.qml
+        qml/components/RoundedCover.qml
         qml/components/Sparkline.qml
         qml/components/ConcentricRing.qml
         qml/components/SevenSegmentClock.qml
@@ -138,6 +163,8 @@ qt_add_qml_module(atoll
         qml/pages/NoticesAgentsPage.qml
         qml/pages/PlannerPage.qml
         qml/pages/WeatherPage.qml
+        qml/pages/FocusToolsPage.qml
+        qml/pages/TranslatePage.qml
         qml/pages/SettingsPage.qml
 )
 
@@ -150,20 +177,27 @@ target_link_libraries(atoll PRIVATE
     Qt6::QuickControls2
     Qt6::QuickLayouts
     Qt6::Network
-    Qt6::Svg
     Qt6::Concurrent
     Qt6::Sql
     Qt6::Widgets
 )
 
+if(ATOLL_ENABLE_MULTIMEDIA AND Qt6Multimedia_FOUND)
+    message(STATUS "Atoll: Qt6::Multimedia found - enabling built-in Local Music player & Ambient Soundscape")
+    target_link_libraries(atoll PRIVATE Qt6::Multimedia)
+    target_compile_definitions(atoll PRIVATE ATOLL_HAS_MULTIMEDIA=1)
+else()
+    message(STATUS "Atoll: Qt6::Multimedia disabled or not found - Local Music audio backend disabled")
+endif()
+
 if(UNIX AND NOT APPLE)
     target_link_libraries(atoll PRIVATE Qt6::DBus)
-    if(LayerShellQt_FOUND)
+    if(ATOLL_ENABLE_LAYERSHELLQT AND LayerShellQt_FOUND)
         message(STATUS "Atoll: LayerShellQt found - enabling Wayland layer-shell anchoring")
         target_link_libraries(atoll PRIVATE LayerShellQt::Interface)
         target_compile_definitions(atoll PRIVATE ATOLL_HAS_LAYERSHELLQT=1)
     else()
-        message(STATUS "Atoll: LayerShellQt not found - using standard Qt Wayland fallback")
+        message(STATUS "Atoll: LayerShellQt disabled or not found - using standard Qt Wayland fallback")
     endif()
     if(X11_FOUND)
         target_include_directories(atoll PRIVATE ${X11_INCLUDE_DIRS})
@@ -175,9 +209,9 @@ if(UNIX AND NOT APPLE)
         target_link_libraries(atoll PRIVATE ${XFIXES_LIBRARIES})
         target_compile_definitions(atoll PRIVATE ATOLL_HAS_XFIXES=1)
     endif()
-    if(OPENSSL_FOUND)
-        target_include_directories(atoll PRIVATE ${OPENSSL_INCLUDE_DIRS})
-        target_link_libraries(atoll PRIVATE ${OPENSSL_LIBRARIES})
+    if(LIBCRYPTO_FOUND)
+        target_include_directories(atoll PRIVATE ${LIBCRYPTO_INCLUDE_DIRS})
+        target_link_libraries(atoll PRIVATE ${LIBCRYPTO_LIBRARIES})
         target_compile_definitions(atoll PRIVATE ATOLL_HAS_OPENSSL=1)
     endif()
 elseif(WIN32)
@@ -189,9 +223,21 @@ elseif(WIN32)
 endif()
 
 if(MSVC)
-    target_compile_options(atoll PRIVATE /W4 /permissive-)
+    target_compile_options(atoll PRIVATE /W4 /permissive- $<$<CONFIG:Release>:/Gw>)
+    target_link_options(atoll PRIVATE $<$<CONFIG:Release>:/OPT:REF /OPT:ICF>)
 else()
-    target_compile_options(atoll PRIVATE -Wall -Wextra -Wpedantic)
+    set_target_properties(atoll PROPERTIES
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+    target_compile_options(atoll PRIVATE
+        -Wall -Wextra -Wpedantic
+        $<$<CONFIG:Release>:-ffunction-sections -fdata-sections>
+    )
+    target_link_options(atoll PRIVATE
+        LINKER:--as-needed
+        $<$<CONFIG:Release>:LINKER:--gc-sections>
+    )
 endif()
 
 include(GNUInstallDirs)
@@ -224,7 +270,29 @@ if(ATOLL_BUILD_TESTS)
             src/core/SettingsManager.cpp
         )
         target_include_directories(test_autostart PRIVATE "${ATOLL_SRC_DIR}")
-        target_link_libraries(test_autostart PRIVATE Qt6::Core Qt6::Test)
+        target_link_libraries(test_autostart PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
         add_test(NAME autostart COMMAND test_autostart)
+
+        qt_add_executable(test_solar_i18n
+            tests/test_solar_i18n.cpp
+            src/core/SettingsManager.h
+            src/core/SettingsManager.cpp
+            src/core/LocalizationManager.h
+            src/core/LocalizationManager.cpp
+            src/core/SolarCalendar.h
+            src/core/SolarCalendar.cpp
+            src/core/AppController.h
+            src/core/AppController.cpp
+            src/platform/IFullscreenDetector.h
+            src/modules/FocusToolsModule.h
+            src/modules/FocusToolsModule.cpp
+        )
+        target_include_directories(test_solar_i18n PRIVATE "${ATOLL_SRC_DIR}")
+        target_link_libraries(test_solar_i18n PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
+        if(ATOLL_ENABLE_MULTIMEDIA AND Qt6Multimedia_FOUND)
+            target_link_libraries(test_solar_i18n PRIVATE Qt6::Multimedia)
+            target_compile_definitions(test_solar_i18n PRIVATE ATOLL_HAS_MULTIMEDIA=1)
+        endif()
+        add_test(NAME solar_i18n COMMAND test_solar_i18n)
     endif()
 endif()
