@@ -9,9 +9,14 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional existing GitHub Release tag to attach Windows binaries to (e.g. v1.0.0)'
+        description: 'Optional existing GitHub Release tag to attach binaries to (e.g. v1.0.0)'
         required: false
         default: ''
+      linux_only:
+        description: 'Skip Windows build and only build/attach Linux AppImage'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -19,6 +24,7 @@ permissions:
 jobs:
   build-windows:
     name: Windows x64 (MSVC + Qt 6)
+    if: ${{ !inputs.linux_only }}
     runs-on: windows-2022
     steps:
       - name: Checkout repository
@@ -191,7 +197,7 @@ jobs:
             ${{ env.ZIP_PATH }}
 
   build-linux:
-    name: Linux x64 (Ubuntu + Qt 6)
+    name: Linux x64 AppImage (Ubuntu 24.04 + Qt 6)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -201,10 +207,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config \
-            libx11-dev libxfixes-dev libssl-dev libgl1-mesa-dev \
-            libxkbcommon-dev libdbus-1-dev libfontconfig1-dev \
-            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+            build-essential cmake ninja-build pkg-config file desktop-file-utils \
+            libx11-dev libxfixes-dev libssl-dev libgl1-mesa-dev libegl1 \
+            libxkbcommon-dev libxkbcommon-x11-0 libdbus-1-dev libfontconfig1-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 libxcb-image0 \
+            libpulse0 libasound2t64
 
       - name: Install Qt 6 (Linux GCC x64)
         id: install-qt
@@ -219,17 +227,120 @@ jobs:
       - name: Configure & Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
             -DATOLL_BUILD_TESTS=OFF \
             -DCMAKE_PREFIX_PATH="${{ steps.install-qt.outputs.qtDir }}"
           cmake --build build -j$(nproc)
-          strip --strip-unneeded build/atoll
 
-      - name: Headless QML Smoke Test
+      - name: Package lean Linux x86_64 AppImage
         run: |
-          QT_QPA_PLATFORM=offscreen timeout 3 ./build/atoll || [ $? -eq 124 ]
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="dev-$(echo "${{ github.sha }}" | cut -c1-7)"
+          fi
 
-      - name: Upload Linux binary artifact
+          # Stage AppDir via CMake install
+          rm -rf AppDir dist tools
+          DESTDIR="$PWD/AppDir" cmake --install build
+          rm -rf AppDir/etc
+
+          # Download linuxdeploy & Qt plugin
+          mkdir -p tools dist
+          curl -fLsS "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" -o tools/linuxdeploy-x86_64.AppImage
+          curl -fLsS "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage" -o tools/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x tools/linuxdeploy-*.AppImage
+
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export PATH="$PWD/tools:$PATH"
+          export QMAKE="${{ steps.install-qt.outputs.qtDir }}/bin/qmake"
+          export QML_SOURCES_PATHS="$PWD/qml"
+          export EXTRA_QT_PLUGINS="tls;sqldrivers;multimedia;imageformats;wayland-graphics-integration-client;wayland-shell-integration"
+          export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so"
+          export LD_LIBRARY_PATH="${{ steps.install-qt.outputs.qtDir }}/lib:${LD_LIBRARY_PATH:-}"
+
+          # Deploy binary, Qt libraries, plugins, and QML imports into AppDir
+          tools/linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            -d AppDir/usr/share/applications/atoll.desktop \
+            -i AppDir/usr/share/icons/hicolor/scalable/apps/atoll.svg \
+            --plugin qt
+
+          # Ensure OpenSSL 3 libraries are bundled for cross-distro TLS & SecurityVault portability
+          for ssl_lib in libssl.so.3 libcrypto.so.3; do
+            if [ ! -e "AppDir/usr/lib/${ssl_lib}" ] && [ -e "/usr/lib/x86_64-linux-gnu/${ssl_lib}" ]; then
+              cp -L "/usr/lib/x86_64-linux-gnu/${ssl_lib}" "AppDir/usr/lib/${ssl_lib}"
+            fi
+          done
+
+          # Prune unused QML Controls styles (Atoll uses Basic) and unused plugins to minimize AppImage size
+          rm -rf \
+            AppDir/usr/qml/QtQuick/Controls/Material \
+            AppDir/usr/qml/QtQuick/Controls/Universal \
+            AppDir/usr/qml/QtQuick/Controls/Imagine \
+            AppDir/usr/qml/QtQuick/Controls/Fusion \
+            AppDir/usr/qml/QtQuick/Controls/FluentWinUI3 \
+            AppDir/usr/qml/QtQuick/Controls/macOS \
+            AppDir/usr/qml/QtQuick/Controls/iOS \
+            AppDir/usr/qml/QtQuick/Dialogs \
+            AppDir/usr/qml/QtQuick/Particles \
+            AppDir/usr/qml/QtQuick/VirtualKeyboard \
+            AppDir/usr/qml/QtMultimedia \
+            AppDir/usr/translations \
+            AppDir/usr/plugins/iconengines/libqsvgicon.so \
+            AppDir/usr/plugins/imageformats/libqsvg.so \
+            AppDir/usr/plugins/imageformats/libqgif.so \
+            AppDir/usr/plugins/imageformats/libqtiff.so \
+            AppDir/usr/plugins/imageformats/libqwbmp.so \
+            AppDir/usr/plugins/imageformats/libqpdf.so \
+            AppDir/usr/plugins/sqldrivers/libqsqlodbc.so \
+            AppDir/usr/plugins/sqldrivers/libqsqlpsql.so \
+            AppDir/usr/plugins/sqldrivers/libqsqlmysql.so \
+            AppDir/usr/plugins/sqldrivers/libqsqlmimer.so
+          find AppDir/usr/lib -maxdepth 1 \( \
+            -name 'libQt6Svg*.so*' -o \
+            -name 'libQt6Pdf*.so*' -o \
+            -name 'libQt6VirtualKeyboard*.so*' -o \
+            -name 'libQt6QuickDialogs2*.so*' -o \
+            -name 'libQt6QuickParticles*.so*' -o \
+            -name 'libQt6QuickControls2Material*.so*' -o \
+            -name 'libQt6QuickControls2Universal*.so*' -o \
+            -name 'libQt6QuickControls2Imagine*.so*' -o \
+            -name 'libQt6QuickControls2Fusion*.so*' -o \
+            -name 'libQt6QuickControls2FluentWinUI3*.so*' \
+          \) -delete
+
+          # Headless AppRun smoke test to catch any missing QML/plugin dependency before packing
+          QT_QPA_PLATFORM=offscreen timeout 4 ./AppDir/AppRun > smoke.log 2>&1 || [ $? -eq 124 ]
+          cat smoke.log
+          if grep -qE "is not installed|module .* not found|Cannot load library|error while loading shared libraries" smoke.log; then
+            echo "AppImage smoke test failed!"
+            exit 1
+          fi
+
+          # Pack final AppImage
+          export ARCH=x86_64
+          APPIMAGE_PATH="dist/Atoll-${TAG}-linux-x86_64.AppImage"
+          export OUTPUT="$APPIMAGE_PATH"
+          tools/linuxdeploy-x86_64.AppImage --appdir AppDir --output appimage
+          chmod +x "$APPIMAGE_PATH"
+          ls -lh "$APPIMAGE_PATH"
+
+          echo "APPIMAGE_PATH=$APPIMAGE_PATH" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Upload Linux AppImage artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Atoll-linux-x64
-          path: build/atoll
+          name: Atoll-linux-x86_64-AppImage
+          path: ${{ env.APPIMAGE_PATH }}
+
+      - name: Attach Linux AppImage to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: |
+            ${{ env.APPIMAGE_PATH }}
