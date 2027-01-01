@@ -35,7 +35,7 @@ optdepends=(
 backup=('etc/xdg/autostart/atoll.desktop')
 options=('!debug')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('cf49a75d421da0fa9d280d9c6322f4effa997bacf436d8b01e755e4aaa2ce836')
+sha256sums=('e3be9a5387e350e93e231158815e1366b1d80981788e27e0689477ab9afea08f')
 
 build() {
     cmake -B "${srcdir}/build" -S "${srcdir}/Atoll-${pkgver}" -G Ninja \
