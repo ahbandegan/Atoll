@@ -22,6 +22,7 @@ Item {
         case "notices":   return i18n.s.pageNotices
         case "weather":   return i18n.s.pageWeather
         case "translate": return i18n.s.pageTranslate
+        case "atena":     return i18n.s.pageAtena
         default:          return pageId
         }
     }
@@ -36,7 +37,8 @@ Item {
         "clipboard": "../pages/ClipboardShelfPage.qml",
         "notices":   "../pages/NoticesAgentsPage.qml",
         "weather":   "../pages/WeatherPage.qml",
-        "translate": "../pages/TranslatePage.qml"
+        "translate": "../pages/TranslatePage.qml",
+        "atena":     "../pages/AtenaPage.qml"
     })
 
     readonly property var visiblePages: {
@@ -193,13 +195,14 @@ Item {
                                         visible: !active && (
                                             (pageId === "media" && typeof mediaModule !== "undefined" && mediaModule && mediaModule.playing) ||
                                             (pageId === "notices" && typeof noticesModule !== "undefined" && noticesModule && (noticesModule.unreadCount > 0 || noticesModule.pendingApprovalCount > 0)) ||
-                                            (pageId === "focus" && typeof focusToolsModule !== "undefined" && focusToolsModule && focusToolsModule.hasActiveClock)
+                                            (pageId === "focus" && typeof focusToolsModule !== "undefined" && focusToolsModule && focusToolsModule.hasActiveClock) ||
+                                            (pageId === "atena" && typeof atenaModule !== "undefined" && atenaModule && atenaModule.isGenerating)
                                         )
                                         width: 5; height: 5; radius: 2.5
                                         anchors.top: parent.top; anchors.right: parent.right
                                         anchors.topMargin: 3; anchors.rightMargin: 3
                                         color: pageId === "notices" && noticesModule.pendingApprovalCount > 0 ? theme.caution
-                                               : (pageId === "media" ? theme.accent : theme.success)
+                                               : (pageId === "media" || pageId === "atena" ? theme.accent : theme.success)
                                     }
 
                                     MouseArea {

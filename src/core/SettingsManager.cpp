@@ -76,7 +76,8 @@ QJsonObject SettingsManager::defaults() const
         QStringLiteral("clipboard"),
         QStringLiteral("notices"),
         QStringLiteral("weather"),
-        QStringLiteral("translate")
+        QStringLiteral("translate"),
+        QStringLiteral("atena")
     };
     obj["pageOrder"] = defaultPages;
     obj["enabledPages"] = defaultPages;
@@ -247,6 +248,10 @@ void SettingsManager::load()
     ensureInArray(QStringLiteral("pageOrder"), QStringLiteral("translate"));
     if (!hadTranslate)
         ensureInArray(QStringLiteral("enabledPages"), QStringLiteral("translate"));
+    const bool hadAtena = m_data.value(QStringLiteral("pageOrder")).toArray().contains(QStringLiteral("atena"));
+    ensureInArray(QStringLiteral("pageOrder"), QStringLiteral("atena"));
+    if (!hadAtena)
+        ensureInArray(QStringLiteral("enabledPages"), QStringLiteral("atena"));
     ensureInArray(QStringLiteral("collapsedSlotOrder"), QStringLiteral("timer"));
     ensureInArray(QStringLiteral("collapsedSlots"), QStringLiteral("timer"));
     syncAutostart();

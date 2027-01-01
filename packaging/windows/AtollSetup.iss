@@ -1,11 +1,11 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 #ifndef MyAppTag
-  #define MyAppTag "v1.0.0"
+  #define MyAppTag "v1.1.0"
 #endif
 #ifndef StageDir
-  #define StageDir "..\..\dist\Atoll-v1.0.0-windows-x64"
+  #define StageDir "..\..\dist\Atoll-v1.1.0-windows-x64"
 #endif
 #ifndef OutDir
   #define OutDir "..\..\dist"

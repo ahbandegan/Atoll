@@ -141,7 +141,48 @@ void LocalizationManager::rebuildStrings()
     put("pageWeather", "Weather", "آب‌وهوا");
     put("pageFocus", "Focus & Tools", "تمرکز و ابزارها");
     put("pageTranslate", "Translate", "ترجمه");
+    put("pageAtena", "Atena", "آتنا");
     put("settings", "Settings", "تنظیمات");
+
+    // Atena (Local Ollama AI Chat)
+    put("atenaNewChat", "New", "جدید");
+    put("atenaNewChatTitle", "New Chat", "گفتگوی جدید");
+    put("atenaSearchChats", "Search chats...", "جست‌وجوی گفتگوها...");
+    put("atenaNoChats", "No conversations yet", "هنوز گفتگویی ثبت نشده");
+    put("atenaNoMatchingChats", "No matching chats", "گفتگویی یافت نشد");
+    put("atenaOnline", "Online", "آنلاین");
+    put("atenaOffline", "Offline", "آفلاین");
+    put("atenaConnecting", "Connecting...", "در حال اتصال...");
+    put("atenaSelectModel", "Select model", "انتخاب مدل");
+    put("atenaNoModels", "No models", "بدون مدل");
+    put("atenaFilterModels", "Filter installed models...", "فیلتر مدل‌های نصب‌شده...");
+    put("atenaNoMatchingModels", "No matching models found", "مدلی یافت نشد");
+    put("atenaOllamaOfflineHint", "Ollama is offline — start Ollama and refresh", "Ollama آفلاین است — Ollama را اجرا و بروزرسانی کنید");
+    put("atenaReadyWith", "Local AI workspace · Ready with", "فضای هوش مصنوعی محلی · آماده با");
+    put("atenaComposerPh", "Message Atena... (Enter to send, Shift+Enter newline)", "پیام به آتنا... (ارسال با Enter)");
+    put("atenaComposerOfflinePh", "Start Ollama or select a model to chat...", "برای گفتگو Ollama را روشن یا مدلی انتخاب کنید...");
+    put("atenaAttach", "Attach", "پیوست");
+    put("atenaThinking", "Thinking", "تفکر");
+    put("atenaThinkingOn", "Thinking: On", "تفکر: روشن");
+    put("atenaThinkingOff", "Thinking: Off", "تفکر: خاموش");
+    put("atenaThinkingActive", "Thinking...", "در حال تفکر...");
+    put("atenaThoughtProcess", "Thought Process", "روند تفکر");
+    put("atenaRegenerate", "Regenerate", "تولید مجدد");
+    put("atenaEdit", "Edit", "ویرایش");
+    put("atenaSaveSend", "Save & Send", "ذخیره و ارسال");
+    put("atenaLatest", "Latest", "آخرین پیام");
+    put("atenaDropHint", "Drop images or code/text files to attach", "تصاویر یا فایل‌های کد/متن را اینجا رها کنید");
+    put("atenaSettingsTitle", "Atena Settings", "تنظیمات آتنا");
+    put("atenaSettingsSub", "Ollama server & generation parameters", "سرور Ollama و پارامترهای تولید متن");
+    put("atenaOllamaUrl", "Ollama Host URL", "آدرس سرور Ollama");
+    put("atenaSystemPrompt", "System Prompt", "پرامپت سیستم");
+    put("atenaSystemPromptPh", "Optional instructions applied to every chat...", "دستورالعمل اختیاری برای همه گفتگوها...");
+    put("atenaTemperature", "Temperature", "دما (Temperature)");
+    put("atenaTopP", "Top-P", "Top-P");
+    put("atenaContextSize", "Context (num_ctx)", "حافظه متن (num_ctx)");
+    put("atenaKeepAlive", "Keep-Alive", "زمان نگهداری مدل");
+    put("atenaThinkingDesc", "Request reasoning traces from supported models", "درخواست روند استدلال از مدل‌های پشتیبان");
+    put("atenaHistory", "Chats", "گفتگوها");
 
     // Translate
     put("translateAutoShort", "Auto", "خودکار");

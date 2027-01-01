@@ -3,9 +3,9 @@
 <a href="README.md"><img src="https://img.shields.io/badge/English-0A84FF?style=for-the-badge" alt="English"></a>
 <a href="README.fa.md"><img src="https://img.shields.io/badge/%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-393955?style=for-the-badge" alt="فارسی"></a>
 
-# Atoll v1.0.0 — Bilingual Cross-Platform Dynamic Island & Desktop HUD
+# Atoll v1.1.0 — Bilingual Cross-Platform Dynamic Island & Desktop HUD
 
-[![Version](https://img.shields.io/badge/Version-1.0.0-CBA6F7.svg)](CMakeLists.txt)
+[![Version](https://img.shields.io/badge/Version-1.1.0-CBA6F7.svg)](CMakeLists.txt)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](CMakeLists.txt)
 [![Qt 6](https://img.shields.io/badge/Qt-6%20%2F%20QML-41CD52.svg)](CMakeLists.txt)
@@ -13,11 +13,18 @@
 
 </div>
 
-**Atoll 1.0.0** is a native, ultra-lightweight, **bilingual (English & Persian / فارسی)** **Dynamic Island & Desktop HUD** written in **C++20** and **Qt 6 / QML** for **Linux (X11 & Wayland)** and **Windows 10/11**. Inspired by [BrimDeck](https://github.com/MoFeng2223/BrimDeck) and faithfully incorporating the full feature set of [Orbit](https://github.com/hamedsh82/Orbit) — plus exclusive productivity & focus tools!
+**Atoll 1.1.0** is a native, ultra-lightweight, **bilingual (English & Persian / فارسی)** **Dynamic Island & Desktop HUD** written in **C++20** and **Qt 6 / QML** for **Linux (X11 & Wayland)** and **Windows 10/11**. Inspired by [BrimDeck](https://github.com/MoFeng2223/BrimDeck) and faithfully incorporating the full feature set of [Orbit](https://github.com/hamedsh82/Orbit) — plus an integrated **Atena Local AI Chat (Ollama)** workspace and exclusive productivity & focus tools!
 
 ---
 
-## Highlights in v1.0.0
+## Highlights in v1.1.0
+
+### Built-in Atena Local AI Chat (`Atena` tab — Powered by Ollama)
+- **Native Ollama Workspace**: Chat with local or remote Ollama models directly inside Atoll with smooth real-time token streaming, automatic connection status, and inline filterable model switching.
+- **Reasoning & Thinking Traces**: Supports native Ollama `thinking` fields and inline `<think>...</think>` streams with a live collapsible **Thought Process** accordion, elapsed timer, and 1-click toggle.
+- **Rich Markdown, Code Highlighting & Automatic BiDi**: Per-paragraph Persian/English RTL/LTR detection, strictly LTR syntax-highlighted code blocks with 1-click copy, inline edit-and-resend, and regenerate.
+- **Multimodal Attachments & Persistent History**: Attach images (`PNG`, `JPG`, `WebP`) and code/text files via picker or drag-and-drop directly onto the Atena tab; local SQLite conversation history with search, rename, delete, and automatic one-time import from standalone Atena.
+- **Inline Model Parameters**: Configure Ollama Host URL, System Prompt, Temperature, Top-P, Context Size (`num_ctx`), and Keep-Alive without leaving the island.
 
 ### Full Bilingual Interface (English & Persian / فارسی)
 - **Instant Hot-Switch (`EN / فا`)** right from the expanded header bar, system tray, or Settings — no restart required.
@@ -43,7 +50,7 @@
 - **Camera & Microphone Privacy Dots**: Brief alert followed by a persistent pulsing dot on the island — **Green** for Camera (priority when both active), **Red** for Microphone. Strictly read-only, never captures audio or video.
 - **Skydive Overlap Yield**: Automatically hides/yields the collapsed island when an overlapping floating overlay capsule occupies its edge, and restores smoothly when closed.
 
-### Exclusive Atoll 1.0.0 Bonus Features
+### Exclusive Atoll Bonus Features
 1. **Focus & Pomodoro Studio + Procedural Ambient Soundscape (`Focus & Tools` page)**:
    - Built-in **Pomodoro** (Focus / Short Break / Long Break, session counter, auto-DND during focus), **Countdown Timer**, and **Stopwatch with Laps** — all showing a live ticking pill on the collapsed island!
    - **100% Pure-C++ Ambient Sound Generator** (zero audio assets needed): **Rain**, **Brown Noise**, **Wind**, and **Warm Lo-Fi Drone** with live volume slider.

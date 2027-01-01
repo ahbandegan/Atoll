@@ -519,6 +519,57 @@ Canvas {
             ctx.moveTo(12, 7.5); ctx.lineTo(12, 12.2); ctx.lineTo(15.2, 14.2)
             ctx.stroke()
             break
+        case "atena":
+            // Clean Lucide-style AI chat bubble with inner sparkle
+            ctx.beginPath()
+            ctx.moveTo(5.5, 4.5); ctx.lineTo(18.5, 4.5)
+            ctx.quadraticCurveTo(20.5, 4.5, 20.5, 6.5); ctx.lineTo(20.5, 15.5)
+            ctx.quadraticCurveTo(20.5, 17.5, 18.5, 17.5); ctx.lineTo(10.5, 17.5)
+            ctx.lineTo(6.2, 20.5); ctx.lineTo(6.2, 17.5); ctx.lineTo(5.5, 17.5)
+            ctx.quadraticCurveTo(3.5, 17.5, 3.5, 15.5); ctx.lineTo(3.5, 6.5)
+            ctx.quadraticCurveTo(3.5, 4.5, 5.5, 4.5); ctx.closePath()
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(12, 7.5); ctx.quadraticCurveTo(12.3, 10.7, 15.5, 11)
+            ctx.quadraticCurveTo(12.3, 11.3, 12, 14.5)
+            ctx.quadraticCurveTo(11.7, 11.3, 8.5, 11)
+            ctx.quadraticCurveTo(11.7, 10.7, 12, 7.5); ctx.closePath()
+            ctx.fill()
+            break
+        case "send":
+            ctx.beginPath()
+            ctx.moveTo(12, 19); ctx.lineTo(12, 5)
+            ctx.moveTo(6.5, 10.5); ctx.lineTo(12, 5); ctx.lineTo(17.5, 10.5)
+            ctx.stroke()
+            break
+        case "stop":
+            rrect(6.5, 6.5, 11, 11, 2.2); ctx.fill()
+            break
+        case "paperclip":
+            ctx.beginPath()
+            ctx.moveTo(20.5, 11.2); ctx.lineTo(11.6, 20.1)
+            ctx.arc(8.6, 17.1, 4.2, Math.PI * 0.25, Math.PI * 1.25)
+            ctx.lineTo(15.2, 6.3)
+            ctx.arc(17.2, 8.3, 2.8, Math.PI * 1.25, Math.PI * 0.25)
+            ctx.lineTo(10.8, 14.7)
+            ctx.arc(9.8, 13.7, 1.4, Math.PI * 0.25, Math.PI * 1.25)
+            ctx.lineTo(14.5, 9)
+            ctx.stroke()
+            break
+        case "sidebar":
+            rrect(3.5, 4.5, 17, 15, 2.5); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(9.5, 4.5); ctx.lineTo(9.5, 19.5); ctx.stroke()
+            break
+        case "brain":
+            ctx.beginPath()
+            ctx.arc(9, 8.5, 3, Math.PI * 0.6, Math.PI * 1.9)
+            ctx.arc(15, 8.5, 3, Math.PI * 1.1, Math.PI * 0.4)
+            ctx.arc(16.2, 14, 3, -Math.PI * 0.3, Math.PI * 0.7)
+            ctx.arc(12, 16.5, 2.5, 0, Math.PI)
+            ctx.arc(7.8, 14, 3, Math.PI * 0.3, Math.PI * 1.3)
+            ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(12, 6.5); ctx.lineTo(12, 17.5); ctx.stroke()
+            break
         default:
             ctx.beginPath(); ctx.arc(12, 12, 6, 0, Math.PI * 2); ctx.stroke()
             break

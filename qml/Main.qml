@@ -444,9 +444,18 @@ Window {
                 onExited: rootWindow.dragActive = false
                 onDropped: (drop) => {
                     rootWindow.dragActive = false
-                    if (drop.hasUrls && typeof clipboardModule !== "undefined" && clipboardModule) {
-                        clipboardModule.addDroppedUrls(drop.urls)
-                        drop.acceptProposedAction()
+                    if (drop.hasUrls) {
+                        if (appController.isExpanded && !appController.settingsOpen
+                            && appController.activePageId === "atena"
+                            && typeof atenaModule !== "undefined" && atenaModule) {
+                            atenaModule.attachmentManager.addFiles(drop.urls)
+                            drop.acceptProposedAction()
+                            return
+                        }
+                        if (typeof clipboardModule !== "undefined" && clipboardModule) {
+                            clipboardModule.addDroppedUrls(drop.urls)
+                            drop.acceptProposedAction()
+                        }
                     }
                 }
             }

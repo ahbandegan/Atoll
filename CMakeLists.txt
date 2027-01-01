@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Atoll VERSION 1.0.0 LANGUAGES CXX)
+project(Atoll VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,6 +96,24 @@ set(ATOLL_CORE_SOURCES
     src/modules/FocusToolsModule.cpp
     src/modules/TranslateModule.h
     src/modules/TranslateModule.cpp
+    src/atena/core/TextDirectionHelper.h
+    src/atena/core/TextDirectionHelper.cpp
+    src/atena/core/StreamParser.h
+    src/atena/core/StreamParser.cpp
+    src/atena/core/MarkdownParser.h
+    src/atena/core/MarkdownParser.cpp
+    src/atena/core/AttachmentManager.h
+    src/atena/core/AttachmentManager.cpp
+    src/atena/core/OllamaClient.h
+    src/atena/core/OllamaClient.cpp
+    src/atena/data/DatabaseManager.h
+    src/atena/data/DatabaseManager.cpp
+    src/atena/models/ConversationListModel.h
+    src/atena/models/ConversationListModel.cpp
+    src/atena/models/MessageListModel.h
+    src/atena/models/MessageListModel.cpp
+    src/atena/AtenaController.h
+    src/atena/AtenaController.cpp
 )
 
 set(ATOLL_PLATFORM_SOURCES)
@@ -165,7 +183,15 @@ qt_add_qml_module(atoll
         qml/pages/WeatherPage.qml
         qml/pages/FocusToolsPage.qml
         qml/pages/TranslatePage.qml
+        qml/pages/AtenaPage.qml
         qml/pages/SettingsPage.qml
+        qml/components/atena/AtenaAttachmentChip.qml
+        qml/components/atena/AtenaCodeBlock.qml
+        qml/components/atena/AtenaThinkingAccordion.qml
+        qml/components/atena/AtenaMessageBubble.qml
+        qml/components/atena/AtenaComposer.qml
+        qml/components/atena/AtenaSidebar.qml
+        qml/components/atena/AtenaSettingsPanel.qml
 )
 
 target_include_directories(atoll PRIVATE "${ATOLL_SRC_DIR}")
@@ -294,5 +320,39 @@ if(ATOLL_BUILD_TESTS)
             target_compile_definitions(test_solar_i18n PRIVATE ATOLL_HAS_MULTIMEDIA=1)
         endif()
         add_test(NAME solar_i18n COMMAND test_solar_i18n)
+
+        qt_add_executable(test_atena
+            tests/test_atena.cpp
+            src/atena/core/TextDirectionHelper.h
+            src/atena/core/TextDirectionHelper.cpp
+            src/atena/core/StreamParser.h
+            src/atena/core/StreamParser.cpp
+            src/atena/core/MarkdownParser.h
+            src/atena/core/MarkdownParser.cpp
+            src/atena/core/AttachmentManager.h
+            src/atena/core/AttachmentManager.cpp
+            src/atena/core/OllamaClient.h
+            src/atena/core/OllamaClient.cpp
+            src/atena/data/DatabaseManager.h
+            src/atena/data/DatabaseManager.cpp
+            src/atena/models/ConversationListModel.h
+            src/atena/models/ConversationListModel.cpp
+            src/atena/models/MessageListModel.h
+            src/atena/models/MessageListModel.cpp
+            src/atena/AtenaController.h
+            src/atena/AtenaController.cpp
+            src/core/SettingsManager.h
+            src/core/SettingsManager.cpp
+            src/core/LocalizationManager.h
+            src/core/LocalizationManager.cpp
+            src/core/SolarCalendar.h
+            src/core/SolarCalendar.cpp
+            src/core/AppController.h
+            src/core/AppController.cpp
+            src/platform/IFullscreenDetector.h
+        )
+        target_include_directories(test_atena PRIVATE "${ATOLL_SRC_DIR}")
+        target_link_libraries(test_atena PRIVATE Qt6::Core Qt6::Gui Qt6::Network Qt6::Sql Qt6::Widgets Qt6::Test)
+        add_test(NAME atena COMMAND test_atena)
     endif()
 endif()

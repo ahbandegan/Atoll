@@ -689,7 +689,7 @@ void SolarExtrasModule::checkForUpdates()
     emit updateStatusChanged();
 
     QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/repos/ahbandegan/Atoll/releases/latest")));
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Atoll/1.0.0"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Atoll/1.1.0"));
     auto *reply = m_nam.get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         reply->deleteLater();

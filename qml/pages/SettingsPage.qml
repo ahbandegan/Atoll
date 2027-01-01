@@ -24,7 +24,8 @@ Item {
             planner:   i18n.s.pagePlanner,
             weather:   i18n.s.pageWeather,
             focus:     i18n.s.pageFocus,
-            translate: i18n.s.pageTranslate
+            translate: i18n.s.pageTranslate,
+            atena:     i18n.s.pageAtena
         }
         return map[pid] || pid
     }
@@ -179,7 +180,7 @@ Item {
                 Text {
                     visible: !root.compactRail && root.height >= 260
                     Layout.leftMargin: 6; Layout.rightMargin: 6
-                    text: i18n.s.appName + " " + i18n.digits("1.0.0") + "\n" + platformBackend
+                    text: i18n.s.appName + " " + i18n.digits("1.1.0") + "\n" + platformBackend
                     color: theme.textTertiary
                     font.pixelSize: 10
                     font.family: theme.persianFontFamily

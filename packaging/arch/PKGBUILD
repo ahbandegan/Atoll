@@ -1,8 +1,8 @@
 # Maintainer: Amirhesam Bandegan <amirhesambnd1387@gmail.com>
 pkgname=atoll
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
-pkgdesc="Native bilingual (EN/FA) Dynamic Island & Desktop HUD with MPD/Local Music, Solar Hijri planner, and Google Translate"
+pkgdesc="Native bilingual (EN/FA) Dynamic Island & Desktop HUD with Atena Ollama AI chat, MPD/Local Music, Solar Hijri planner, and Google Translate"
 arch=('x86_64')
 url="https://github.com/ahbandegan/Atoll"
 license=('GPL-3.0-or-later')
@@ -30,6 +30,7 @@ optdepends=(
     'libpulse: PipeWire/PulseAudio fallback for non-MPRIS media players (mpv, ffplay)'
     'upower: wireless peripheral battery monitoring'
     'bluez: Bluetooth device battery reporting'
+    'ollama: local LLM backend for the built-in Atena AI chat tab'
 )
 backup=('etc/xdg/autostart/atoll.desktop')
 options=('!debug')

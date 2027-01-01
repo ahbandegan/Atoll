@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QFile>
+#include <QFont>
 #include <QFontDatabase>
 #include <QIcon>
 #include <QJsonDocument>
@@ -36,6 +37,7 @@
 #include "modules/SystemMonitorModule.h"
 #include "modules/TranslateModule.h"
 #include "modules/WeatherModule.h"
+#include "atena/AtenaController.h"
 
 #ifdef Q_OS_WIN
 #include "platform/windows/SmtcMediaProvider.h"
@@ -175,11 +177,19 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("Atoll"));
     app.setApplicationName(QStringLiteral("Atoll"));
-    app.setApplicationVersion(QStringLiteral("1.0.0"));
+    app.setApplicationVersion(QStringLiteral("1.1.0"));
     app.setQuitOnLastWindowClosed(false);
 
     // Load bundled Estedad font for crisp Persian & bilingual typography
     QFontDatabase::addApplicationFont(QStringLiteral(":/atoll/fonts/Estedad-Medium.ttf"));
+    QFont::insertSubstitutions(
+        QStringLiteral("JetBrains Mono"),
+        {QStringLiteral("JetBrainsMono Nerd Font"),
+         QStringLiteral("JetBrainsMono NFM"),
+         QStringLiteral("Adwaita Mono"),
+         QStringLiteral("Cascadia Mono"),
+         QStringLiteral("Fira Code"),
+         QStringLiteral("Monospace")});
 
     // Single-instance guard via QLocalServer
     const QString serverName = QStringLiteral("atoll_single_instance_v1");
@@ -238,6 +248,8 @@ int main(int argc, char *argv[])
     Atoll::SolarExtrasModule solarExtrasModule(&settings, &controller);
     Atoll::FocusToolsModule focusToolsModule(&settings, &controller);
     Atoll::TranslateModule translateModule(&settings, &controller);
+    atena::AtenaController atenaModule(&settings, &controller);
+    atenaModule.initialize();
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&]() {
         while (auto *client = instanceServer.nextPendingConnection()) {
@@ -257,7 +269,7 @@ int main(int argc, char *argv[])
 
     // System tray icon & bilingual menu
     QSystemTrayIcon tray(createTrayIcon());
-    tray.setToolTip(QStringLiteral("Atoll 1.0.0 — Dynamic Island HUD"));
+    tray.setToolTip(QStringLiteral("Atoll 1.1.0 — Dynamic Island HUD"));
 
     QMenu trayMenu;
     auto *actToggle = trayMenu.addAction(i18n.tr(QStringLiteral("trayExpand")));
@@ -336,6 +348,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("solarExtrasModule"), &solarExtrasModule);
     engine.rootContext()->setContextProperty(QStringLiteral("focusToolsModule"), &focusToolsModule);
     engine.rootContext()->setContextProperty(QStringLiteral("translateModule"), &translateModule);
+    engine.rootContext()->setContextProperty(QStringLiteral("atenaModule"), &atenaModule);
+    engine.rootContext()->setContextProperty(QStringLiteral("atenaDirHelper"), atenaModule.textDirectionHelper());
 
     QObject::connect(
         &engine,
